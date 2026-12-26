@@ -1,0 +1,10 @@
+[submodule "worktrees/Isabelle2026-template_rules"]
+	path = worktrees/Isabelle2026-template_rules
+	url = https://github.com/xqyww123/isabelle-patched.git
+	branch = Isabelle2026/template_rules
+	base = Isabelle2026/dynamic_dispatcher
+	ignore = all
+[submodule "worktrees/Isabelle2026-template_rules-stock"]
+	path = worktrees/Isabelle2026-template_rules-stock
+	url = https://github.com/xqyww123/isabelle-patched.git
+	ignore = all
