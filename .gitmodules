@@ -2,7 +2,7 @@
 	path = worktrees/Isabelle2026-template_rules
 	url = https://github.com/xqyww123/isabelle-patched.git
 	branch = Isabelle2026/template_rules
-	base = Isabelle2026/dynamic_dispatcher
+	base = Isabelle2026/dynamic_dispatcher Isabelle2026/hooks
 	ignore = all
 [submodule "worktrees/Isabelle2026-template_rules-stock"]
 	path = worktrees/Isabelle2026-template_rules-stock
