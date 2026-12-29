@@ -97,6 +97,7 @@ test_body \<open>iv7_body.ML\<close>
 test_body \<open>iv8_body.ML\<close>
 test_body \<open>iv9_body.ML\<close>
 test_body \<open>iv10_patched_body.ML\<close>
+test_body \<open>iv11_body.ML\<close>
 test_body \<open>ix1_patched_body.ML\<close>
 test_body \<open>ix2_patched_body.ML\<close>
 test_body \<open>jn1_body.ML\<close>

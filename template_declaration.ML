@@ -92,8 +92,10 @@ fun fits thy names pattern prop i =
   in Pattern.matches thy (pattern', unvarify t) end;
 
 (*the number of the first premise that the pattern fits; no pattern: the first premise.
-  The pattern is printed as the term that is matched, not as its text was written: that shows how
-  the text was read, and on the exported theorem no text denotes it*)
+  The variables count under the names that Isabelle gives them when it stores the theorem: a rule
+  attribute can have left an index at them.  The pattern is printed as the term that is matched,
+  not as its text was written: that shows how the text was read, and on the exported theorem no
+  text denotes it*)
 fun select_premise ctxt pattern th =
   (case pattern of
     NONE =>
@@ -103,14 +105,15 @@ fun select_premise ctxt pattern th =
       else 1
   | SOME t =>
       let
-        val prop = Thm.prop_of th;
+        val th' = Drule.zero_var_indexes th;
+        val prop = Thm.prop_of th';
         val names = map_filter (fn ((x, 0), _) => SOME x | _ => NONE) (Term.add_vars prop []);
         val fits_premise = fits (Proof_Context.theory_of ctxt) names t prop;
       in
         (case find_first fits_premise (1 upto Thm.nprems_of th) of
           NONE =>
             error ("The pattern" ^ print_term ctxt (Term.show_dummy_patterns t) ^
-              "\nfits no premise of the template rule" ^ print_thm ctxt th)
+              "\nfits no premise of the template rule" ^ print_thm ctxt th')
         | SOME i => i)
       end);
 
@@ -195,7 +198,8 @@ fun select_rule pattern th context =
   fixes the name would put something else for it*)
 fun close_names ctxt th =
   let
-    val vars = Vars.build (Thm.fold_terms {hyps = false} Vars.add_vars th);
+    val vars =
+      Vars.build (Thm.fold_terms {hyps = false} Vars.add_vars (Drule.zero_var_indexes th));
     fun close (t as Free (x, T)) =
           if Vars.defined vars ((x, 0), T) andalso not (Variable.is_fixed ctxt x)
           then Var ((x, 0), T) else t
