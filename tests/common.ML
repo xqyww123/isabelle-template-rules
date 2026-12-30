@@ -213,6 +213,15 @@ structure Block_Functions = Theory_Data
 );
 val put_block_functions = Block_Functions.put;
 
+(*what a body has the record's provider do at the beginning of a theory*)
+structure At_Begin = Theory_Data
+(
+  type T = (theory -> theory option) option;
+  val empty = NONE;
+  val merge = merge_options;
+);
+val put_at_begin = At_Begin.put o SOME;
+
 fun post_processing ctxt th =
   Functions.fold (fn (_, hook) => fn phi => phi $> hook ctxt (Morphism.thm phi th))
     (Post_Processing.get (Context.Proof ctxt)) Morphism.identity;
@@ -229,12 +238,20 @@ val template_rules: Concept_Functions.functions =
   block_of = block_of,
   open_block = fn name => fn thy => #open_block (the (Block_Functions.get thy)) name thy};
 
+(*as concept registers them: its own function of Theory.at_begin, then the package's completion,
+  which the package leaves to the record's provider*)
+val begin =
+  perhaps_apply
+   [fn thy => Option.mapPartial (fn f => f thy) (At_Begin.get thy),
+    Template_Completion.complete_at_begin];
+
 end;
 
 val _ =
   if is_some (#lookupStruct ML_Env.name_space "Dynamic_Dispatcher") then
     ML_Context.eval_source ML_Compiler.flags
-      (Input.string "val _ = Theory.setup @{provide_feature Concept.template_rules}")
+      (Input.string
+        "val _ = Theory.setup (@{provide_feature Concept.template_rules} #> Theory.at_begin Concept.begin)")
   else ();
 
 

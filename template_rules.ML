@@ -299,7 +299,13 @@ val _ =
 
 (** the beginning of a theory **)
 
-val _ = Theory.setup (Theory.at_begin Template_Completion.complete_at_begin);
+(*where concept's record is there, Concept registers the completion behind its own functions of
+  Theory.at_begin, so that the instances are made with what concept has at the first command of
+  the theory; this registration then does nothing*)
+val _ =
+  Theory.setup (Theory.at_begin (fn thy =>
+    if is_some (Concept_Functions.lookup thy) then NONE
+    else Template_Completion.complete_at_begin thy));
 
 
 

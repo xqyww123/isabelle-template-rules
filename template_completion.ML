@@ -267,10 +267,12 @@ fun complete_at_begin thy =
       | (only, dest_rules) =>
           thy
           |> Context_Position.set_visible_global false
-          |> complete_all
+          |> perhaps (complete_all
              {only = only, dest_rules = dest_rules,
-              cause = K "when merging the imported theories, "}
-          |> Option.map (Context_Position.restore_visible_global thy #> Completed.put name))
+              cause = K "when merging the imported theories, "})
+          |> Context_Position.restore_visible_global thy
+          |> Completed.put name
+          |> SOME)
   end;
 
 end;

@@ -12,7 +12,9 @@ sig
       order at each call; an error that it raises is not caught.
     block_of: the kind and the name of the block of a concept in which the context lies, the same at
       every opening and in every theory.
-    open_block: that block opened on a theory, as "context ... begin" opens it*)
+    open_block: that block opened on a theory, as "context ... begin" opens it.
+    Who provides the record gives Template_Completion.complete_at_begin to Theory.at_begin behind
+    its own functions there: the package's own registration does nothing where the record is*)
   type functions =
    {indexed_facts: thm list -> Proof.context -> Proof.context,
     post_processing: Proof.context -> thm -> morphism,

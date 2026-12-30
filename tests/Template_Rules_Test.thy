@@ -112,6 +112,7 @@ test_body \<open>li1_patched_body.ML\<close>
 test_body \<open>lp1_body.ML\<close>
 test_body \<open>lz1_body.ML\<close>
 test_body \<open>ml1_patched_body.ML\<close>
+test_body \<open>mo1_patched_body.ML\<close>
 test_body \<open>n1_body.ML\<close>
 test_body \<open>n2_body.ML\<close>
 test_body \<open>n3_body.ML\<close>
@@ -125,6 +126,7 @@ test_body \<open>nk1_body.ML\<close>
 test_body \<open>nm1_body.ML\<close>
 test_body \<open>nn1_body.ML\<close>
 test_body \<open>nq1_body.ML\<close>
+test_body \<open>nt1_body.ML\<close>
 test_body \<open>nu1_body.ML\<close>
 test_body \<open>od1_body.ML\<close>
 test_body \<open>okn_body.ML\<close>

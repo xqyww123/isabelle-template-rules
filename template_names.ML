@@ -70,33 +70,31 @@ struct
 
 (** the name of the fact **)
 
-(*the ends of the name hint are tried from the base name on: the first under which the context reads
-  the theorem, then the shortest name of the fact that this end denotes; else the hint without the
-  prefix of the context: one of these, or `local`, or the name of the theory*)
+(*of the shortest name that the fact of the name hint has in its name space, the shortest end under
+  which the context reads a fact with this hint: so a locale reads its own facts, a block of a
+  concept those of its default qualifiers.  Else, as for an instance not bound yet, the hint without
+  the prefix of the context: one of these, or `local`, or the name of the theory*)
 fun fact_name_under prefixes ctxt th =
   if not (Thm.has_name_hint th) then Thm_Name.empty
   else
     let
-      val (name, index) = Thm.get_name_hint th;
-      val segments = Long_Name.explode name;
-      val ends = map (fn n => Long_Name.implode (drop n segments)) (length segments - 1 downto 0);
-
-      val facts = Proof_Context.facts_of ctxt;
+      val hint as (name, index) = Thm.get_name_hint th;
       fun reads a =
         (case try (Proof_Context.get_thms ctxt) a of
-          SOME ths => member Thm.eq_thm_prop ths th
+          SOME ths => exists (fn th' => Thm.get_name_hint th' = hint) ths
         | NONE => false);
-      fun shortest a =
-        Name_Space.extern_shortest ctxt (Facts.space_of facts) (Facts.intern facts a);
+      val facts = Proof_Context.facts_of_fact ctxt name;
+      val shortest =
+        if Facts.defined facts name then
+          Name_Space.extern_shortest ctxt (Facts.space_of facts) name
+          |> Long_Name.explode |> suffixes1 |> map Long_Name.implode |> find_first reads
+        else NONE;
 
       val prefixes' =
         prefixes @ [Long_Name.localN, Context.theory_base_name (Proof_Context.theory_of ctxt)];
       fun strip prefix = try (unprefix (prefix ^ Long_Name.separator)) name;
       val stripped = the_default name (get_first strip prefixes');
-    in
-      (the_default stripped (find_first reads (map shortest (the_list (find_first reads ends)))),
-        index)
-    end;
+    in (the_default stripped shortest, index) end;
 
 val fact_name = fact_name_under [];
 

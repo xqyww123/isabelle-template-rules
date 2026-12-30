@@ -1,5 +1,5 @@
-(* p1: the name of a fact in the names of its instances: the shortest end of its name hint that the context reads as this theorem,
-   beside Name_Space.extern_shortest *)
+(* p1: the name of a fact in the names of its instances: the shortest end of the name that Name_Space.extern_shortest gives under
+   which the context reads the fact *)
 val _ = ML_Context.eval_file ML_Compiler.flags (Path.explode "$TEMPLATE_RULES_TESTS/common.ML");
 open J;
 val _ = writeln "BODY";
