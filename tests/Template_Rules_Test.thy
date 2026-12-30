@@ -51,6 +51,7 @@ test_body \<open>af1_patched_body.ML\<close>
 test_body \<open>af2_patched_body.ML\<close>
 test_body \<open>af3_patched_body.ML\<close>
 test_body \<open>af4_patched_body.ML\<close>
+test_body \<open>af5_patched_body.ML\<close>
 test_body \<open>b_patched_body.ML\<close>
 test_body \<open>b1_patched_body.ML\<close>
 test_body \<open>b3_body.ML\<close>

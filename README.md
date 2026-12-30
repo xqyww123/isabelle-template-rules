@@ -169,6 +169,11 @@ theory or the facts of a locale that is opened; use the command for those.
 - `auto_apply_templates`: at every fact that a proof or the header of a context states, notes or uses.
 - `auto_apply_templates_at_context`: at the assumptions in the header of `context … begin`.
 
+A premise of a goal or of a statement gets its instances under the name written at it: `have … if h: "additive f"`
+gives `h.map_add`, as `assumes h: "additive f"` does. Without a name it gets a generated one (see below). If an
+attribute at the premise changes it, as in `if h [rule_format]: "∀x. …"`, the templates are applied to the changed
+theorem.
+
 ## Names of the instances
 
 | Name | When |
