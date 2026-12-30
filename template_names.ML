@@ -224,11 +224,17 @@ structure Sequences = Table
       (prod_ord fast_string_ord (prod_ord fast_string_ord Forward_Walk.Rule_Keys.Key.ord));
 );
 
+(*a theorem with other names for its schematic variables is the same theorem: an export names them
+  after what a context fixed, a resolution after the rule, and two rules of one name may name one
+  variable apart.  The questions of a name compare propositions in this form*)
+val canonical = Forward_Loop_Detection.canonical;
+
 (*groups: the instances of each latest first; pending: by the full name the results of the
   instances that have it; given: the names given in this walk, by the fact under which they are
-  given; results: those that have got a name in this walk; sequences: how many names, from the
-  first without a gap, the walk has found given to other theorems, and the propositions that have
-  them*)
+  given; sequences: how many names, from the first without a gap, the walk has found given to
+  other theorems, and the propositions that have them; results: those that have got a name in this
+  walk since it found a sequence, the others being among the propositions of the sequence; both in
+  canonical form*)
 type walk_instances =
  {groups: group Fact_Groups.table, pending: term list Symtab.table,
   given: Template_Record.names Template_Record.Named.table, results: Termtab.set,
@@ -267,7 +273,9 @@ fun add_instance (choice as {full, names, ...}: choice, instance: instance) =
         given |> not (null names) ?
           Template_Record.Named.map_default (#named source, Template_Record.empty_names)
             give_names,
-      results = results |> not (null names) ? Termtab.insert_set result,
+      results =
+        results |> not (null names orelse Sequences.is_empty sequences) ?
+          Termtab.insert_set (canonical result),
       sequences = sequences}
     end);
 
@@ -312,8 +320,7 @@ type site =
  {full_name: binding -> string, is_fact: binding -> bool, holds: binding -> thm list -> bool,
   replaces: bool};
 
-(*up to the names of schematic variables: an export names them after what a context fixed, a
-  resolution after the rule*)
+(*as canonical, of the theorems that a name holds*)
 fun fact_holds context facts name ths =
   (case Facts.lookup context facts name of
     SOME {thms, ...} => forall (member (Thm.equiv_thm (Context.theory_of context)) thms) ths
@@ -420,9 +427,10 @@ fun choose_name source (rule: Template_Store.rule) ths context : choice * Contex
     ({binding = Binding.empty, full = "", names = [], own = NONE}, context)
   else
     let
-      val props = map Forward_Walk.key_of ths;
+      val props = map (canonical o Thm.full_prop_of) ths;
       val names = names_under context (#named source);
-      fun given_to name = maps (fn names => Template_Record.names_given names name) names;
+      fun given_to name =
+        map canonical (maps (fn names => Template_Record.names_given names name) names);
       val {full_name, is_fact, holds, replaces} = site_of context;
       val command = command_of context;
 
@@ -451,7 +459,7 @@ fun choose_name source (rule: Template_Store.rule) ths context : choice * Contex
           val given = given_to name;
           (*a name given in this walk under another fact, not yet bound, counts as a fact, in a
             proof too*)
-          val pending = Symtab.lookup_list pending_results full;
+          val pending = map canonical (Symtab.lookup_list pending_results full);
           fun held () =
             if null pending then holds binding ths else subset (op aconv) (props, pending);
 

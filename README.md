@@ -185,6 +185,8 @@ theorem.
 | `additive_f.t` | the fact `additive f` has no name; one is made from its proposition |
 
 - If several parts of `h` fit `t`, `h.t` has several theorems.
+- Two instances of `t` under `h` that are one theorem have one name, also where they differ only in the names of their
+  variables (`?H` and `?Ha`).
 - The name of the rule's theory may stand before `t`: `h.Example.t`.
 - An instance is named after the first fact through which it was made. A fact whose proposition was reached before
   gets no names of its own: once the templates were applied to `h: additive g`, the fact `k: mono g` has no

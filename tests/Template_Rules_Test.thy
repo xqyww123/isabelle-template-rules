@@ -120,6 +120,7 @@ test_body \<open>n3_body.ML\<close>
 test_body \<open>n4_body.ML\<close>
 test_body \<open>na1_body.ML\<close>
 test_body \<open>nb1_body.ML\<close>
+test_body \<open>vn1_body.ML\<close>
 test_body \<open>nc_body.ML\<close>
 test_body \<open>ne1_patched_body.ML\<close>
 test_body \<open>nh1_body.ML\<close>
