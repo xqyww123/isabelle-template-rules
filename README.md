@@ -161,6 +161,28 @@ How far chain rules are followed:
 | by the command, in a locale or in a context with `fixes` or `assumes` | is applied when the command is written again |
 | by the attribute | is applied when the attribute is written on the fact again |
 
+### Facts with a premise
+
+A family such as `F: ⋀i. i < n ⟹ additive (F i)` is no fact about one function, and the automatic form passes it over.
+Declared a chain rule, it gives the laws of `F i` for each fact `i < n` to which the templates are applied after it:
+
+```isabelle
+lemma
+  assumes F [template_chain!]: "⋀i. i < n ⟹ additive (F i)" and i [apply_templates]: "i < n"
+  shows "F i (a + b) = F i b + F i a"
+  by simp
+```
+
+Here `i.F` is `additive (F i)` and `i.map_add` is `F i (?x + ?y) = F i ?x + F i ?y`. State the family before the facts
+for its indices. A goal that has no fact for the index is not reached this way; cite the law there:
+
+```isabelle
+lemma
+  assumes F: "⋀i. i < n ⟹ additive (F i)"
+  shows "∀i<n. F i (a + b) = F i b + F i a"
+  by (simp add: map_add[OF F])
+```
+
 ### Applying them automatically
 
 Two flags make Isabelle write `apply_templates?` for you. Both are off by default and need the patched Isabelle (see

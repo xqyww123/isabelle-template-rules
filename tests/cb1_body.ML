@@ -14,7 +14,7 @@ fun opened st =
   let val {step = {arguments, ...}, ...} = Template_Record.get_record (Context.Proof (Toplevel.context_of st))
   in commas (sort_strings (map (print st o #1) (Termtab.dest arguments))) end;
 val all_three = "gr a, p1 a, p2 a, p3 a"; val two = "gr a, p1 a, p2 a";
-val stop = limit_text "gr a" 6;
+val stop = limit_text' "gr a" 6;
 
 val _ = writeln "\nA  at theory level: the local theory of the command ends with it; the theory has one layer, nothing said";
 val _ = T () |> anew |> x "declare gk [extract5]" |> says "A nothing is said" [] |> clean "A";

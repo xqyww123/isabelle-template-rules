@@ -456,7 +456,8 @@ fun is_withheld walk context (rule: Template_Store.rule) chain (inst0, inst) =
     SOME {key, deepens, ...} =>
       Forward_Loop_Detection.used chain (Lazy.force key) andalso Lazy.force deepens andalso
       Forward_Walk.is_result (Thm.concl_of inst0) inst andalso
-      Forward_Walk.loop_at walk (Context.proof_of context) chain (Lazy.force key)
+      Forward_Walk.loop_at walk (Context.proof_of context) (Forward_Walk.curve_bound walk) chain
+        (Lazy.force key)
   | NONE => false);
 
 
@@ -620,7 +621,7 @@ and enter_outcome key ((_, part), outcome)
   package*)
 and template_node source form th : Forward_Walk.node =
   let
-    fun handed_over walk = Forward_Walk.level walk = 0 andalso Forward_Walk.zero_steps walk = 0;
+    val handed_over = Forward_Walk.is_handed_over;
     fun due walk =
       due_rules
         {only = NONE, form = Forward_Walk.form walk, handed_over = handed_over walk};

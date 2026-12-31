@@ -35,7 +35,7 @@ val _ = T () |> in_block "" |> gives "D the command in the block: the stop" 1 [s
 
 val _ = writeln "\nN  a rule declared later whose instance is new and has the second package's attribute in its list: the walk and the note";
 val _ = T () |> x "concept_block C begin" |> x "lemma kk: `K a` by (rule k0)" |> anew |> cmd "kk" |> x "end" |> gives "N the command in the block: nothing to make" 0 []
-  |> anew |> x "declare tk [template [extract5]]" |> began |> steps "N the completion: once for the rule's own check, once in the walk, six times by the note" 8
+  |> anew |> x "declare tk [template [extract5]]" |> began |> steps "N the completion: once in the walk, six times by the note" 7
   |> gives "N the completion in the block: gr a; the stop" 1 [limit_text' "K a" 20, stop_emulation] |> has_entries "N after the completion" 20 |> block_widths |> clean "N";
 
 val _ = writeln "\nT  the same as S and D on a theory, where the context of the completion is kept";

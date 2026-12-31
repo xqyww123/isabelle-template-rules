@@ -14,7 +14,7 @@ fun loop_text fact blocks =
       ["  in general: " ^ quote a ^ " becomes " ^ quote b];
   in
     oneline (cat_lines
-      (["The template application to the following fact", "  " ^ quote fact,
+      (["The forward application to the following fact", "  " ^ quote fact,
         if n = 1 then "stopped a loop of rules after one round: repeated, the round below would make larger and larger facts without end"
         else "stopped loops of rules after one round, at " ^ nat n ^ " places: repeated, each round below would make larger and larger facts without end"] @
        maps block blocks))

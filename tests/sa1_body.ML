@@ -62,9 +62,8 @@ val _ = T () |> cmd "(saturated 100) h0" |> clean "S4''" |> begins "S4''" six |>
 val _ = writeln "\nS5  a completion that N cuts inside the step";
 val _ = second true ["cend"];
 val s5 = T () |> cmd "(saturated 36) h0" |> clean "S5" |> gives "S5 the command" 33 [] |> puts "S5 the command" 6;
-(*the first of the three calls is the reading of the list, on an instance of its own, where a law at gr and one at grp act: 2 of the 3 instances*)
-val s5' = s5 |> anew |> x "declare tg2 [template [extract5]]" |> clean "S5 the late rule" |> begins "S5 the late rule" ["gr (ff x): 0 of 20", "gr a: 4 of 4", "gr (ff a): 0 of 0"]
-  |> gives "S5 the late rule" 3
+val s5' = s5 |> anew |> x "declare tg2 [template [extract5]]" |> clean "S5 the late rule" |> begins "S5 the late rule" ["gr a: 4 of 4", "gr (ff a): 0 of 0"]
+  |> gives "S5 the late rule" 1
       ["Failed to complete the saturated template application to the following fact   \"H a\" with template rule \"tg2\", because it exceeds the limit 36; \
         \the instances up to the limit are kept. Use template_instantiation (saturated N) to raise the limit"];
 (*what the step handed on is opened, and the step is not called; of two limits at which a fact stopped the declaration of the command keeps the

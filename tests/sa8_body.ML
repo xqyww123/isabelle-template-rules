@@ -47,7 +47,7 @@ val props = props_of j1;
 val _ = verdict "J the rule first: 22 laws and q a" (length (given_of j1) = 23);
 fun same name = equal (name ^ ": the table") registered (registered j1) #> has name props;
 val at_q = "q a: 0 of 20";
-val _ = T () |> laws |> gk |> anew |> tq |> begins "J the rule later" ["q x: 0 of 20", at_q] |> gives "J the rule later" 1 [] |> same "J the rule later";
+val _ = T () |> laws |> gk |> anew |> tq |> begins "J the rule later" [at_q] |> gives "J the rule later" 1 [] |> same "J the rule later";
 val ta = begin "TA" [lib] |> laws |> gk |> finish; val tb = begin "TB" [lib] |> tq |> finish;
 val _ = merge [ta, tb] |> begins "J a merge" [at_q] |> gives "J a merge" 1 [] |> same "J a merge";
 val _ = merge [tb, ta] |> begins "J a merge, the other order" [at_q] |> gives "J a merge, the other order" 1 [] |> same "J a merge, the other order";

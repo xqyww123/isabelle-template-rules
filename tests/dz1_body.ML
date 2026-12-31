@@ -54,7 +54,7 @@ fun node rule fact : Forward_Walk.node =
         (case try (fn () => th RS rule) () of
           NONE => ()
         | SOME inst =>
-            if Template_Rules.loop_at w (Context.proof_of context) chain key then ()
+            if Template_Rules.loop_at w (Context.proof_of context) (Template_Rules.curve_bound w) chain key then ()
             else if Template_Rules.count w + 1 > Template_Rules.limit w then Template_Rules.left w
             else
              (put := ! put + 1; Template_Rules.add w 1;

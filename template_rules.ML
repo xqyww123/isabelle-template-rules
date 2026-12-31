@@ -23,17 +23,21 @@ sig
   val apply_templates_query: int option -> binding option -> attribute
   val is_instance: thm -> bool
 
-  (*the step of a package: see forward_walk.ML*)
+  (*the step of a package: see forward_walk.ML.  key_of: the proposition by which the walk knows a
+    fact*)
+  val key_of: thm -> term
   type walk = Forward_Walk.walk
   type step = Forward_Walk.step
   type node = Forward_Walk.node
   datatype form = datatype Forward_Walk.form
   val form: walk -> form
   val level: walk -> int
+  val is_handed_over: walk -> bool
   val limit: walk -> int
   val count: walk -> int
   val add: walk -> int -> unit
   val curve: walk -> term -> int
+  val curve_bound: walk -> int
   val left: walk -> unit
   val at_end: walk -> (Context.generic -> Context.generic) -> unit
   (*the walk runs in a context that is not visible: a warning of a step, given where the context of
@@ -41,6 +45,10 @@ sig
   val cond_warning: walk -> (unit -> string) -> unit
   val together: (Context.generic -> Context.generic) -> Context.generic -> Context.generic
   val hand_over: node -> Context.generic -> Context.generic
+  (*for what a package does where a list applies its attribute: whether a walk runs; an action for
+    the time when the running walk has ended, at once where none runs*)
+  val running: Context.generic -> bool
+  val when_ended: (Context.generic -> Context.generic) -> Context.generic -> Context.generic
   (*what another package has made of a fact*)
   val hand_on: {fact: thm, name: binding option, qualifier: binding} -> thm list ->
     Context.generic -> Context.generic
@@ -51,11 +59,12 @@ sig
   datatype origin = datatype Forward_Walk.origin
   val chain: walk -> thm list * thm -> chain
   val extend: walk -> label Forward_Loop_Detection.step -> chain -> chain
-  val loop_at: walk -> Proof.context -> chain -> string * int -> bool
+  val loop_at: walk -> Proof.context -> int -> chain -> string * int -> bool
   val with_origin: origin -> (Context.generic -> Context.generic) ->
     Context.generic -> Context.generic
   (*also for the traversals of the package outside a walk*)
   val is_choice: theory -> label Forward_Loop_Detection.loop -> bool
+  val one_line: Proof.context -> term -> string
   val round_lines: Proof.context -> (term -> string) -> label Forward_Loop_Detection.loop ->
     string list
   (*what one instance counts, by its argument; default: curve*)
@@ -95,21 +104,26 @@ val rule_binding = Template_Store.rule_binding;
 
 val is_instance = Template_Application.is_instance;
 
+val key_of = Forward_Walk.key_of;
 type walk = Forward_Walk.walk;
 type step = Forward_Walk.step;
 type node = Forward_Walk.node;
 datatype form = datatype Forward_Walk.form;
 val form = Forward_Walk.form;
 val level = Forward_Walk.level;
+val is_handed_over = Forward_Walk.is_handed_over;
 val limit = Forward_Walk.limit;
 val count = Forward_Walk.count;
 val add = Forward_Walk.add;
 val curve = Forward_Walk.curve;
+val curve_bound = Forward_Walk.curve_bound;
 val left = Forward_Walk.left;
 val at_end = Forward_Walk.at_end;
 val cond_warning = Forward_Walk.cond_warning;
 fun together f = Forward_Walk.together f o Template_Record.enter_walk;
 fun hand_over node = Forward_Walk.hand_over NONE node o Template_Record.enter_walk;
+val running = Forward_Walk.running;
+val when_ended = Forward_Walk.when_ended;
 val hand_on = Template_Application.hand_on;
 type label = Forward_Walk.label;
 type chain = Forward_Walk.chain;
@@ -119,6 +133,7 @@ val extend = Forward_Walk.extend;
 val loop_at = Forward_Walk.loop_at;
 val with_origin = Forward_Walk.with_origin;
 val is_choice = Forward_Walk.is_choice;
+val one_line = Forward_Walk.one_line;
 val round_lines = Forward_Walk.round_lines;
 val set_instance_count = Template_Application.set_instance_count;
 
@@ -366,7 +381,11 @@ fun take_indexed ths ctxt0 =
       then member Thm.eq_thm_prop (Assumption.all_prems_of ctxt)
       else K false;
     val apply = Thm.attribute_declaration (apply_templates_query NONE NONE);
-  in Context.proof_map (fold apply (filter is_due ths)) ctxt end;
+  in
+    (case filter is_due ths of
+      [] => ctxt
+    | due => Context.proof_map (together (fold apply due)) ctxt)
+  end;
 
 val _ =
   add_indexed_facts |> Option.app (fn add =>

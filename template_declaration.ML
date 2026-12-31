@@ -236,12 +236,13 @@ fun own_instance ctxt (th, trigger) =
     val ctxt3 = Term.fold_aterms constrain (Thm.prop_of th') ctxt2;
   in ((Drule.compose (prem, trigger, th'), (instT, inst)), Variable.set_body true ctxt3) end;
 
-(*read once, where it is written: by one run on this instance, with nothing visible; every source
-  keeps the values that this run assigns.  Their terms and types are put back to the variables of
-  the rule, as Eisbach closes the text of a match (match_method.ML), so that each instance can give
-  them its own (Template_Application.instantiate_list); a variable of the rule that this run has
-  not fixed is taken by its name (close_names).  The variables are named from zero, as a local
-  theory names those of the rule before it applies the attribute again*)
+(*read once, where it is written: by one run on this instance, with nothing visible, in which a
+  hand-over begins no walk; every source keeps the values that this run assigns.  Their terms and
+  types are put back to the variables of the rule, as Eisbach closes the text of a match
+  (match_method.ML), so that each instance can give them its own
+  (Template_Application.instantiate_list); a variable of the rule that this run has not fixed is
+  taken by its name (close_names).  The variables are named from zero, as a local theory names
+  those of the rule before it applies the attribute again*)
 fun read_list ctxt (th, trigger) list =
   if forall Token.checked_src list then list
   else
@@ -263,7 +264,8 @@ fun read_list ctxt (th, trigger) list =
           val list' = map (map Token.init_assignable o Attrib.check_src ctxt) list;
           val _ =
             Thm.proof_attributes (map (Attrib.attribute ctxt) list') inst
-              (Context_Position.set_visible false ctxt');
+              (Context.proof_map Forward_Walk.begin_queue
+                (Context_Position.set_visible false ctxt'));
         in (map o map) close list' end;
       fun print ctxt = cartouche o Syntax.string_of_term ctxt o Thm.prop_of;
       fun refuse msg =

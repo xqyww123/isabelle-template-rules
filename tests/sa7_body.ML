@@ -36,7 +36,7 @@ fun says_both name texts st =
   end;
 val chains = x "declare kh1 [template_chain] kh2 [template_chain]"; val sat30 = cmd "(saturated 30) k0";
 val steps = ["gr a: 0 of 20", "gr (kk a): 0 of 6"];
-val _ = T () |> chains |> anew |> sat30 |> gives "T the command" 2 [] |> tg |> clean "T" |> begins "T a declaration" ("gr x: 0 of 20" :: steps)
+val _ = T () |> chains |> anew |> sat30 |> gives "T the command" 2 [] |> tg |> clean "T" |> begins "T a declaration" steps
   |> says_both "T a declaration: the cut and the stop are said" [cut "with template rule \"tg\"", stop] |> made "T a declaration" 2 |> recorded "T of the two limits the larger" "k0" (SOME 30, SOME 30);
 val ta = T () |> chains |> sat30 |> finish;
 val _ = merge [ta, tb] |> begins "T a merge" steps |> gives "T a merge: the cut is said, the stop is not" 2 [cut "when merging the imported theories"];

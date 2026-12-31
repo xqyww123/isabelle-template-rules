@@ -43,7 +43,7 @@ val _ = T ancestors ["wm", "ws"] |> proof |> hand "hM" |> gives "D2" 2 [] |> han
 val _ = writeln "\nE  a loop through the way: stopped after one round at each limit";
 fun loop n = T ancestors ["wm", "wg"] |> x "declare units [template_chain]" |> x ("declare [[forward_app_limit = " ^ nat n ^ "]]") |> silent |> proof |> hand "hG"
   |> loops ("E at " ^ nat n)
-      ["The template application to the following fact\n  `grp G0`\n\
+      ["The forward application to the following fact\n  `grp G0`\n\
         \stopped a loop of rules after one round: repeated, the round below would make larger and larger facts without end\n\
         \  the round:\n    mon (gm G0)\n    by units: grp (un (gm G0))\n    by grp_mon: mon (gm (un (gm G0)))\n  in general: `mon ?M` becomes `mon (gm (un ?M))`"]
   |> made ("E at " ^ nat n) 5

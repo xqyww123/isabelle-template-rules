@@ -51,7 +51,7 @@ fun expect0 name rows st =
 (*the warnings of loops, which Said.log leaves out, in one line each*)
 fun loops name texts st =
   let
-    val ws = rev (! Walk_Log.warnings) |> filter (String.isPrefix "The template application to the following fact ");
+    val ws = rev (! Walk_Log.warnings) |> filter (String.isPrefix "The forward application to the following fact ");
     val texts' = map (oneline o bq) texts;
   in
     writeln ("      said: " ^ (if null ws then "nothing" else space_implode "\n            " ws) ^

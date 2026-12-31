@@ -81,6 +81,7 @@ test_body \<open>e1_body.ML\<close>
 test_body \<open>eh1_body.ML\<close>
 test_body \<open>eq2_patched_body.ML\<close>
 test_body \<open>ff1_body.ML\<close>
+test_body \<open>fm1_body.ML\<close>
 test_body \<open>g1_body.ML\<close>
 test_body \<open>g2_body.ML\<close>
 test_body \<open>g3_patched_body.ML\<close>
@@ -88,6 +89,9 @@ test_body \<open>ge1_body.ML\<close>
 test_body \<open>gn1_body.ML\<close>
 test_body \<open>hd1_patched_body.ML\<close>
 test_body \<open>ho1_body.ML\<close>
+test_body \<open>hw1_body.ML\<close>
+test_body \<open>hw2_body.ML\<close>
+test_body \<open>hw3_patched_body.ML\<close>
 test_body \<open>iv1_patched_body.ML\<close>
 test_body \<open>iv2_body.ML\<close>
 test_body \<open>iv3_body.ML\<close>
@@ -192,6 +196,7 @@ test_body \<open>t2_body.ML\<close>
 test_body \<open>tg1_body.ML\<close>
 test_body \<open>tg2_body.ML\<close>
 test_body \<open>tg3_body.ML\<close>
+test_body \<open>tg4_patched_body.ML\<close>
 test_body \<open>w1_patched_body.ML\<close>
 test_body \<open>w2_body.ML\<close>
 test_body \<open>wd1_body.ML\<close>

@@ -56,10 +56,15 @@ sig
   (*whether another package handed the node on at the fact handed over: a fact handed over to the
     templates*)
   val at_entry: walk -> bool
+  (*whether the node is a fact handed over itself, at which the rules of its package always begin;
+    not where the note of a command applies a list again (is_again)*)
+  val is_handed_over: walk -> bool
   val limit: walk -> int
   val count: walk -> int
   val add: walk -> int -> unit
   val curve: walk -> term -> int
+  (*the size of the largest proposition at which the curve lets a step begin*)
+  val curve_bound: walk -> int
   val left: walk -> unit
   val at_end: walk -> (Context.generic -> Context.generic) -> unit
   val cond_warning: walk -> (unit -> string) -> unit
@@ -70,10 +75,12 @@ sig
   val size_bound: int
   val too_large: walk -> rule_key * (Proof.context -> string option) -> unit
   (*the chain that ends at the part of the node's fact which these moves took out; whether the rule
-    of the key, about to be applied at the end of the chain, is withheld: it repeats a loop*)
+    of the key, about to be applied at the end of the chain, is withheld: it repeats a loop.  The
+    number is the size past which the step applies no rule, where the detection tries no further
+    round: curve_bound for a step that counts by the curve*)
   val chain: walk -> thm list * thm -> chain
   val extend: walk -> label Forward_Loop_Detection.step -> chain -> chain
-  val loop_at: walk -> Proof.context -> chain -> string * int -> bool
+  val loop_at: walk -> Proof.context -> int -> chain -> string * int -> bool
   (*also for the traversals of a package outside a walk.  is_choice: whether the rule of the first
     step of the round is the one to withhold; round_lines: the lines of the round in the warning of
     a loop, print: how a proposition of the round is printed; one_line: in one line, cut after 100
@@ -119,6 +126,9 @@ sig
     saturated and cut, up to "because it exceeds the limit"*)
   type options = {late: bool, cause: string option}
   val running: Context.generic -> bool
+  (*what is handed over from here on is queued, as in a running walk; for a run whose context is
+    dropped*)
+  val begin_queue: Context.generic -> Context.generic
   val begin_walk: options -> (Context.generic -> Context.generic) ->
     Context.generic -> Context.generic
   val together: (Context.generic -> Context.generic) -> Context.generic -> Context.generic
@@ -226,6 +236,8 @@ fun form (Walk {form, ...}) = form;
 fun level (Walk {level, ...}) = level;
 fun zero_steps (Walk {zero_steps, ...}) = zero_steps;
 fun at_entry (Walk {entry, ...}) = entry;
+fun is_handed_over (Walk {root = {again, ...}, level, zero_steps, ...}) =
+  level = 0 andalso zero_steps = 0 andalso not again;
 fun limit (Walk {root = {limit, ...}, ...}) = limit;
 fun count (Walk {root = {count, ...}, ...}) = ! count;
 
@@ -235,6 +247,7 @@ fun add (Walk {root = {count, ...}, outer, counted, ...}) n =
 val curve_width = 64;
 fun curve (Walk {root = {size, ...}, ...}) t =
   1 + Int.max (0, size_of_term t - size) div curve_width;
+fun curve_bound (Walk {root = {size, limit, ...}, ...}) = size + curve_width * limit;
 
 fun left (Walk {root = {left, ...}, ...}) = left := true;
 
@@ -280,13 +293,12 @@ fun is_choice thy (loop as {round, ...}: label Loop.loop) =
 (*asked for the step of another package in every form, since it is under a limit in every form; for
   a template step not below a fact handed over with its first layer only, where each way ends by
   itself.
-  The bound of the detection, past which it tries no further round, is the largest argument that the
-  curve lets begin a step*)
-fun loop_at (Walk {root = {depth, size, limit, loops, ...}, kind, run, ...}) ctxt chain key =
+  bound: of the detection, past which it tries no further round: the largest proposition at which
+  the step applies a rule*)
+fun loop_at (Walk {root = {depth, loops, ...}, kind, run, ...}) ctxt bound chain key =
   (kind <> templatesN orelse depth <> First_Layer) andalso
   (case
-    Loop.find_loop ctxt run
-      {bound = size + curve_width * limit, accept = is_choice (Proof_Context.theory_of ctxt)}
+    Loop.find_loop ctxt run {bound = bound, accept = is_choice (Proof_Context.theory_of ctxt)}
       chain key
    of
     SOME loop => (Unsynchronized.change loops (cons (kind, loop)); true)
@@ -407,6 +419,7 @@ structure Origin = Generic_Data
 );
 
 val running = is_some o Running.get;
+val begin_queue = Running.put (SOME {queue = [], later = []});
 
 fun map_queue f =
   (Running.map o Option.map) (fn {queue, later} => {queue = f queue, later = later});
@@ -605,7 +618,7 @@ fun loop_warning context key loops =
       else ["  and " ^ string_of_int (n - 3) ^ " more " ^ (if n = 4 then "place" else "places")];
   in
     warning (cat_lines
-      (["The template application to the following fact", "  " ^ quote (print_fact context key),
+      (["The forward application to the following fact", "  " ^ quote (print_fact context key),
           stopped] @
         maps (round_lines ctxt (one_line ctxt)) (take 3 loops) @ more))
   end;
@@ -641,12 +654,17 @@ fun bound_warning context key not_made =
       " too large (term size > " ^ string_of_int size_bound ^ ")")
   end;
 
-(*where the attribute cannot be written, on a theory and at the command, the option is named*)
-fun stop_warning context key limit =
+(*the limit is named where it is raised.  written: the user wrote the attribute at the fact, which
+  was handed over by hand or has the N of "(limit N)"; then, in a proof and in the header of a
+  block, the attribute is named.  Else the option that the walk read, as on a theory and at the
+  command, where the attribute cannot be written*)
+fun stop_warning context written key limit =
   let
-    val names_option = Context.cases (K true) (K false) context orelse is_command context;
+    val names_option =
+      not written orelse Context.cases (K true) (K false) context orelse is_command context;
+    val option = if in_header context then forward_app_limit_at_context else forward_app_limit;
     val way =
-      if names_option then "declare [[" ^ Config.name_of forward_app_limit ^ " = N]]"
+      if names_option then "declare [[" ^ Config.name_of option ^ " = N]]"
       else "apply_templates (limit N)";
   in
     warning ("Failed to complete the forward application to the following fact\n  " ^
@@ -982,9 +1000,10 @@ fun run_walk ({late, cause}: options) handed context0 =
           (fn {key, depth = Saturated n, ...} => saturated_error context0 key n | _ => ());
     fun say_stop_at key limit =
       let
-        val said =
-          (case #stopped (fact_entry context0 key) of SOME n => limit <= n | NONE => false);
-      in if visible andalso not said then stop_warning context0 key limit else () end;
+        val {stopped, limit = recorded, ...} = fact_entry context0 key;
+        val said = (case stopped of SOME n => limit <= n | NONE => false);
+        val written = is_some recorded orelse Termtab.defined by_hand_facts key;
+      in if visible andalso not said then stop_warning context0 written key limit else () end;
     fun say_stop ({key, depth, limit, ...}: root) =
       (case (cause, depth) of
         (SOME what, Saturated _) => cut_warning context0 key what limit
@@ -1039,7 +1058,7 @@ fun run_walk ({late, cause}: options) handed context0 =
 fun begin_walk options f context =
   if running context then f context
   else
-    let val context' = context |> Running.put (SOME {queue = [], later = []}) |> f
+    let val context' = context |> begin_queue |> f
     in run_walk options (rev (queue_of context')) (map_queue (K []) context') end;
 
 (*in a running walk "together f" is "f"*)

@@ -18,7 +18,7 @@ val entries = nat o number_registered;
 val stop = limit_text' "H a" 20;
 
 (*the rule first, the rule later, a merge: the same instances and the same facts of the second package on the theory; a stop and a loop are said at the command and
-  at the declaration, and not at the merge.  At a declaration the list is read once on an instance of its own, `gr x`*)
+  at the declaration, and not at the merge.*)
 fun case_ name (ask, names) said (shown, table) =
   let
     val _ = second ask names;
@@ -26,7 +26,7 @@ fun case_ name (ask, names) said (shown, table) =
       |> gives (name ^ " the rule, then the command: 25 laws and gr a") 26 said |> equal (name ^ " the rule, then the command: the table") shown table;
     val props = props_of first;
     fun same name = equal (name ^ ": the instances") props_of props #> equal (name ^ ": the table") shown table;
-    val _ = T () |> cmd "h0" |> anew |> tg |> begins (name ^ " the command, then the rule") ["gr x: 0 of 20", at_a]
+    val _ = T () |> cmd "h0" |> anew |> tg |> begins (name ^ " the command, then the rule") [at_a]
       |> gives (name ^ " the command, then the rule") 1 said |> same (name ^ " the command, then the rule");
     val ta = begin "TA" [lib] |> templates ls |> cmd "h0" |> finish; val tb = begin "TB" [lib] |> tg |> finish;
     fun merge parents = (Cpt5.reset (); Tpl.reset (); begin "TC" parents |> begins (name ^ " a merge") [at_a] |> gives (name ^ " a merge") 1 [] |> same (name ^ " a merge"));

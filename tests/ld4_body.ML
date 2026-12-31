@@ -23,14 +23,14 @@ fun T () = begin "T" [probe] |> limit 20;
 
 val one = "stopped a loop of rules after one round: repeated, the round below would make larger and larger facts without end";
 fun places k = "stopped loops of rules after one round, at " ^ k ^ " places: repeated, each round below would make larger and larger facts without end";
-val first = "The template application to the following fact";
+val first = "The forward application to the following fact";
 
 val _ = writeln "\n1  one round";
 val _ = T () |> x "consts isoP :: `nat => nat => (nat => nat) => bool` invf :: `nat => (nat => nat) => nat => nat`"
   |> axioms ["iso_sym [template_chain]: `isoP G H h ==> isoP H G (invf G h)`"]
   |> in_proof "fixes G H :: nat and h :: `nat => nat` assumes a: `isoP G H h`" |> begin_proof |> x "note a [apply_templates]" |> clean "1"
   |> whole_says "1 one round" [cat_lines
-   ["The template application to the following fact",
+   ["The forward application to the following fact",
     "  \"isoP G H h\"",
     "stopped a loop of rules after one round: repeated, the round below would make larger and larger facts without end",
     "  the round:",
@@ -50,7 +50,7 @@ fun rounds k last = cat_lines ([first, "  \"P 0\"", places k] @ maps round ["1",
 (*with two or three places every block is shown and there is no last line*)
 val _ = S 2 |> whole_says "2 two rounds" [cat_lines ([first, "  \"P 0\"", places "2"] @ round "1" @ round "2")];
 val _ = S 3 |> whole_says "2 three rounds" [cat_lines
-   ["The template application to the following fact",
+   ["The forward application to the following fact",
     "  \"P 0\"",
     "stopped loops of rules after one round, at 3 places: repeated, each round below would make larger and larger facts without end",
     "  the round:",
@@ -69,7 +69,7 @@ val _ = S 3 |> whole_says "2 three rounds" [cat_lines
 val _ = S 4 |> whole_says "2 four rounds" [rounds "4" "  and 1 more place"];
 (*with five it has the plural*)
 val _ = S 5 |> whole_says "2 five rounds" [cat_lines
-   ["The template application to the following fact",
+   ["The forward application to the following fact",
     "  \"P 0\"",
     "stopped loops of rules after one round, at 5 places: repeated, each round below would make larger and larger facts without end",
     "  the round:",

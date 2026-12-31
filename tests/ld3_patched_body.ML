@@ -152,7 +152,7 @@ fun node fact : Forward_Walk.node =
         (case try (fn () => th RS rule) () of
           NONE => context
         | SOME inst =>
-            if Template_Rules.loop_at w (Context.proof_of context) chain ("cpt3", length (! rules)) then context
+            if Template_Rules.loop_at w (Context.proof_of context) (Template_Rules.curve_bound w) chain ("cpt3", length (! rules)) then context
             else if Template_Rules.count w + 1 > Template_Rules.limit w then (Template_Rules.left w; context)
             else
               let
@@ -170,7 +170,7 @@ val _ = Cpt3.rules := [("up", Proof_Context.get_thm (Toplevel.context_of x1) "cu
 fun through st = (Tpl.reset (); Cpt3.put := 0; let val ctxt = Toplevel.context_of st in ignore (Context.proof_map (Cpt3.hand (Proof_Context.get_thm ctxt "ga")) ctxt) end; writeln ("      put: " ^ nat (! Cpt3.put)); st);
 val _ = x1 |> pf |> through |> gives "7a the chain passed through both" 1 [loop_text "gr a" [("grp (kk a)", [("down", "gr (ff a)"), ("up", "grp (kk (ff a))")], ("grp (kk ?x)", "grp (kk (ff ?x))"))]] |> check "7a the entries that up gives" (fn _ => ! Cpt3.put = 2);
 val _ = Cpt3.pass := false;
-val _ = x1 |> pf |> through |> says "7b chains begun anew: the limit alone" [limit_text "gr a" 20] |> check "7b more than one instance" (fn _ => ! Tpl.made > 1);
+val _ = x1 |> pf |> through |> says "7b chains begun anew: the limit alone" [limit_text' "gr a" 20] |> check "7b more than one instance" (fn _ => ! Tpl.made > 1);
 val _ = Cpt3.pass := true;
 (*a round through both packages in a saturated application is cut after one round and said once, whichever rule the detection withholds, a template
   rule (7c) or a rule of the second package (7d)*)

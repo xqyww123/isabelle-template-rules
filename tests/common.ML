@@ -33,7 +33,7 @@ val texts =
     "The template dest rule", "Failed to take the following template argument apart",
     "Failed to complete the saturated template application ",
     "Failed to complete the forward application ",
-    "The template application to the following fact ", "Failed to apply "];
+    "The forward application to the following fact ", "Failed to apply "];
 fun is_several_unifiers s =
   String.isPrefix "Failed to apply " s andalso
   String.isSubstring "to the following template argument " s;
@@ -313,7 +313,7 @@ fun node fact : Walk.node =
      else context}};
 fun extract th = Walk.hand_over (node th);
 fun lookup_node fact : Walk.node =
-  {kind = "concept_lookup", fact = fact, form = NONE, data = NONE,
+  {kind = "concept_lookup_table", fact = fact, form = NONE, data = NONE,
    one = fn _ => fn _ => fn _ => NONE,
    taken = fn th => fn _ => fn _ => SOME {all = NONE, step = fn _ => enter th}};
 fun lookup th = Walk.hand_over (lookup_node th);
@@ -393,7 +393,9 @@ val rules = Unsynchronized.ref ([]: (string * thm) list);
 val ask = Unsynchronized.ref false;
 val put = Unsynchronized.ref 0;
 val began = Unsynchronized.ref ([]: string list);
-fun reset () = (put := 0; began := []);
+(*at which facts its steps began, each with whether it is the fact handed over itself, latest first*)
+val handed_over = Unsynchronized.ref ([]: (string * bool) list);
+fun reset () = (put := 0; began := []; handed_over := []);
 
 structure Known = Generic_Data
 (
@@ -417,6 +419,9 @@ fun step th w context0 =
       Unsynchronized.change began (cons
         (oneline (Syntax.string_of_term ctxt key) ^ ": " ^ string_of_int (Walk.count w) ^ " of " ^
           string_of_int (Walk.limit w)));
+    val _ =
+      Unsynchronized.change handed_over
+        (cons (oneline (Syntax.string_of_term ctxt key), Template_Rules.is_handed_over w));
     fun enter th' context =
       (Walk.add w 1;
        context |> Known.map (Termtab.insert_set (Thm.prop_of th')) |> Tpl.hand_on {fact = th, name = NONE} [th']);
@@ -424,7 +429,7 @@ fun step th w context0 =
       (case try (fn () => p RS rule) () of
         NONE => (new, context)
       | SOME inst =>
-          if is_known context inst orelse ! ask andalso Template_Rules.loop_at w ctxt chain ("cpt5", i)
+          if is_known context inst orelse ! ask andalso Template_Rules.loop_at w ctxt (Template_Rules.curve_bound w) chain ("cpt5", i)
           then (new, context)
           else
             let

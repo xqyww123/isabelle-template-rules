@@ -17,7 +17,7 @@ val lo = begin "A" [lib] |> rules |> limit 5 |> anew
 val inside = lo |> x "context lo begin" |> says "A2 the locale is opened" [] |> anew;
 val _ = inside |> anew |> x "notepad begin" |> x "note p [apply_templates]" |> says "A3 by hand in a proof there" [limit_text "P n" 5]
   |> anew |> x "note p [apply_templates]" |> says "A3 a second time in that proof" [] |> x "note p [apply_templates?]" |> says "A3 and the automatic form" [];
-val _ = inside |> anew |> x "notepad begin" |> x "note p [apply_templates?]" |> says "A4 the automatic form alone" [limit_text "P n" 5];
+val _ = inside |> anew |> x "notepad begin" |> x "note p [apply_templates?]" |> says "A4 the automatic form alone" [limit_text' "P n" 5];
 val _ = lo |> anew |> x "notepad begin" |> x "interpret i: lo a by (unfold_locales; rule p0)" |> says "A5 interpret in a proof" [] |> anew
   |> x "note i.p [apply_templates]" |> says "A5 the fact by hand, never said for P a" [limit_text "P a" 5];
 val _ = lo |> anew |> x "notepad begin" |> x "note p0 [apply_templates]" |> says "A6 the same fact without the interpret" [limit_text "P a" 5];
