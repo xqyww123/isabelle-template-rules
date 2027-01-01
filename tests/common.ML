@@ -204,7 +204,8 @@ fun add_fitting priority way context = Fitting.map (add_function priority way co
 
 type block_functions =
  {block_of: Proof.context -> (string * string) option,
-  open_block: string * string -> theory -> local_theory};
+  open_block: string * string -> theory -> local_theory,
+  coming_premises: Proof.context -> thm -> cterm list option};
 structure Block_Functions = Theory_Data
 (
   type T = block_functions option;
@@ -212,6 +213,15 @@ structure Block_Functions = Theory_Data
   val merge = merge_options;
 );
 val put_block_functions = Block_Functions.put;
+
+(*the predicates of concepts; none unless the body adds them*)
+structure Predicates = Theory_Data
+(
+  type T = Symset.T;
+  val empty = Symset.empty;
+  val merge = Symset.merge;
+);
+val add_predicate = Predicates.map o Symset.insert;
 
 (*what a body has the record's provider do at the beginning of a theory*)
 structure At_Begin = Theory_Data
@@ -225,9 +235,14 @@ val put_at_begin = At_Begin.put o SOME;
 fun post_processing ctxt th =
   Functions.fold (fn (_, hook) => fn phi => phi $> hook ctxt (Morphism.thm phi th))
     (Post_Processing.get (Context.Proof ctxt)) Morphism.identity;
-fun block_of ctxt =
-  Block_Functions.get (Proof_Context.theory_of ctxt)
-  |> Option.mapPartial (fn {block_of, ...} => block_of ctxt);
+fun of_block f ctxt = Option.mapPartial f (Block_Functions.get (Proof_Context.theory_of ctxt));
+fun concept_positions ctxt th =
+  let
+    fun is_concept_premise i =
+      (case head_of (Object_Logic.drop_judgment ctxt (Logic.concl_of_goal (Thm.prop_of th) i)) of
+        Const (c, _) => Symset.member (Predicates.get (Proof_Context.theory_of ctxt)) c
+      | _ => false);
+  in filter is_concept_premise (1 upto Thm.nprems_of th) end;
 
 val template_rules: Concept_Functions.functions =
  {indexed_facts = fn ths => fn ctxt =>
@@ -235,8 +250,11 @@ val template_rules: Concept_Functions.functions =
   post_processing = post_processing,
   fitting = fn ctxt => fn part =>
     maps (fn (_, way) => way ctxt part) (Functions.dest (Fitting.get (Context.Proof ctxt))),
-  block_of = block_of,
-  open_block = fn name => fn thy => #open_block (the (Block_Functions.get thy)) name thy};
+  block_of = fn ctxt => of_block (fn {block_of, ...} => block_of ctxt) ctxt,
+  open_block = fn name => fn thy => #open_block (the (Block_Functions.get thy)) name thy,
+  coming_premises = fn ctxt => fn th =>
+    of_block (fn {coming_premises, ...} => coming_premises ctxt th) ctxt,
+  concept_positions = concept_positions};
 
 (*as concept registers them: its own function of Theory.at_begin, then the package's completion,
   which the package leaves to the record's provider*)
@@ -467,14 +485,29 @@ end;
 
 (*`concept_block C begin … end`: a local theory of its own with the elements that C has here, marked with C, its
   facts under the mandatory segment C.  As concept's `notes`, the attributes act on the theorem that is stored, in the
-  theory and at every level.  Otherwise than with concept: the export puts every assumption of the block in front of
-  each fact of the block, where concept's `notes` puts it in front of an instance only where that depends on it; a name reads the local
+  theory and at every level; before that twice on the local form, in contexts that are dropped and that have the assumptions
+  of the block, and of the contexts in it, as the premises still to come.  Where Isabelle evaluates the attributes of
+  `lemmas`, `declare` or `bundle` in the block the answer is by the theorem, as concept's.  Otherwise than with concept:
+  the export puts every assumption of the block in front of each fact of the block, where concept puts it in front of one that
+  exists already, or of an instance, only where that depends on it; a name reads the local
   form in the opening that made it (concept: the stored form); at a later opening it reads the stored form, by the
   aliases made here*)
 structure Block =
 struct
 
 structure Mark = Proof_Data(type T = string option  fun init _ = NONE);
+structure Coming = Proof_Data(type T = cterm list option  fun init _ = NONE);
+(*a theorem of the theory*)
+fun is_global th =
+  null (Thm.hyps_of th) andalso null (Thm.fold_terms {hyps = false} Term.add_frees th []);
+fun coming_premises ctxt th =
+  (case Coming.get ctxt of
+    NONE =>
+      if is_some (Mark.get ctxt) andalso
+        not (Context_Position.is_really_visible (Context_Position.set_visible true ctxt)) andalso
+        not (Variable.is_body ctxt) andalso not (Proof_Context.is_stmt ctxt)
+      then SOME (if is_global th then [] else Assumption.all_assms_of ctxt) else NONE
+  | coming => coming);
 val content = Unsynchronized.ref ([]: (string * Element.context list) list);
 val aliases = Unsynchronized.ref true;
 (*concept hands the block's axiom over at each opening, at every level, here by apply_templates?*)
@@ -495,15 +528,16 @@ fun notes kind facts lthy =
         |> (map o apfst o map) (uncurry (Global_Theory.name_thm Global_Theory.unofficial2))));
     val phi = Local_Theory.standard_morphism_theory lthy;
     (*a theorem of the theory that is declared again is stored as it is, as concept has it*)
-    fun is_global th =
-      null (Thm.hyps_of th) andalso null (Thm.fold_terms {hyps = false} Term.add_frees th []);
     fun export th =
       (if kind = "" andalso is_global th then th else Morphism.thm phi th)
       |> Thm.has_name_hint th ? Thm.put_name_hint (Thm.get_name_hint th);
+    val local_ctxt =
+      Context_Position.not_really lthy
+      |> kind <> "" ? Coming.put (SOME (Assumption.all_assms_of lthy));
     val stored =
-      Attrib.partial_evaluation lthy named
+      Attrib.partial_evaluation local_ctxt named
       |> (map o apsnd o map) (fn (ths, atts) => (map export ths, (map o map) (Token.transform phi) atts));
-    val results = #1 (Attrib.local_notes kind named (Context_Position.not_really lthy));
+    val results = #1 (Attrib.local_notes kind named local_ctxt);
     val local_facts = map2 (fn ((b, _), _) => fn (_, ths) => ((b, []), [(ths, [])])) facts results;
     fun declare ctxt = ctxt
       |> Attrib.local_notes kind (Attrib.transform_facts (Local_Theory.standard_morphism lthy ctxt) local_facts) |> #2
@@ -537,12 +571,13 @@ fun begin_block name thy =
           theory_registration = theory_registration, locale_dependency = locale_dependency, pretty = pretty}
     |> ! hand_axiom ? Local_Theory.map_contexts (K axiom_over)
   end;
-(*the two functions, for the theories below Probe; openings: those that the package makes*)
+(*the functions, for the theories below Probe; openings: those that the package makes*)
 val openings = Unsynchronized.ref 0;
 val functions: Concept.block_functions =
  {block_of = Option.map (pair "concept") o Mark.get,
   open_block = fn (_, name) => fn thy =>
-    (openings := ! openings + 1; begin_block name thy)};
+    (openings := ! openings + 1; begin_block name thy),
+  coming_premises = coming_premises};
 
 (*concept's post-processing hook in short: a premise that is the axiom `ax` of the block is removed*)
 fun hook ctxt th =

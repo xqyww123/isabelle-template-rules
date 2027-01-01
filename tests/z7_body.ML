@@ -25,8 +25,8 @@ val _ = writeln "\nC   no theorem of the fact has a rule: one warning for each";
 val _ = T () |> cmd "g0" |> gives "C the command" 0 [none ^ "`U a`", none ^ "`V a`"] |> clean "C";
 val _ = T () |> proof |> silent |> x "note g0 [apply_templates]" |> gives "C the attribute" 0 [none ^ "`U a`", none ^ "`V a`"] |> clean "C the attribute";
 
-val _ = writeln "\nD   two theorems with a premise: the error is that of the first, and nothing is left";
-val err = "Conditional template instantiation is not allowed. Your template argument\n  `0 < ?n ==> U ?n`\ncontains a premise that cannot be discharged.";
-val _ = T () |> errs "D the command" err "template_instantiation gc" |> check "D nothing is left" (fn st => reads st "gc_2.ra" = undef);
-val _ = T () |> proof |> silent |> errs "D the attribute" err "note gc [apply_templates]";
+val _ = writeln "\nD   two theorems with a premise and no rule: one warning for each, and the instance of the other";
+val none_each = [none ^ "`0 < ?n ==> U ?n`", none ^ "`0 < ?n ==> V ?n`"];
+val _ = T () |> cmd "gc" |> gives "D the command" 1 none_each |> expect "D the command" [("gc_2.ra", "Q a")] |> clean "D the command";
+val _ = T () |> proof |> silent |> x "note gc [apply_templates]" |> gives "D the attribute" 1 none_each |> expect "D the attribute" [("gc_2.ra", "Q a")] |> clean "D the attribute";
 val _ = summary ();

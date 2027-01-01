@@ -22,13 +22,13 @@ val _ = writeln "\nB  families: the premise is carried by the rule of the way an
 val _ = T ancestors ["ds"] |> proof |> hand "fam" |> gives "B" 1 [] |> expect "B" [("fam.ds", "mon (DS I0 (%i. gm (Gf i)))")] |> clean "B";
 val _ = writeln "\nB2  a part under a premise, by a dest rule";
 val _ = T ancestors ["ds"] |> proof |> hand "ball" |> asks "B2" ["?x : I0 ==> grp (Gf ?x)"] |> gives "B2" 1 [] |> expect "B2" [("ball.ds", "mon (DS I0 (%i. gm (Gf i)))")] |> clean "B2";
-val _ = writeln "\nB3  the premise is left: by hand the error, with the part alone; automatic: silent";
-val _ = T ancestors ["wm"] |> proof |> errs "B3 by hand" "Conditional template instantiation is not allowed. Your template argument\n  `?i : I0 ==> grp (Gf ?i)`\ncontains a premise that cannot be discharged." "note fam [apply_templates]"
-  |> silent |> auto "fam" |> gives "B3 automatic" 0 [] |> clean "B3";
-val _ = writeln "\nB4  a rule applied to the part, another not to what the way gives: no error";
-val _ = T ancestors ["wm", "wi"] |> proof |> hand "fam" |> gives "B4" 1 [] |> expect "B4" [("fam.wi", "WI I0 Gf"), ("fam.wm", undef)] |> clean "B4";
-val _ = writeln "\nB5  a rule applied to what the way gives, another not to the part: no error";
-val _ = T ancestors ["wg", "ds"] |> proof |> hand "fam" |> gives "B5" 1 [] |> expect "B5" [("fam.ds", "mon (DS I0 (%i. gm (Gf i)))"), ("fam.wg", undef)] |> clean "B5";
+val _ = writeln "\nB3  the premise is not closed: automatically nothing; by hand the instance has it";
+val _ = T ancestors ["wm"] |> proof |> auto "fam" |> gives "B3 automatic" 0 [] |> hand "fam" |> gives "B3 by hand" 1 []
+  |> expect "B3 by hand" [("fam.wm", "?i4 : I0 ==> WM (gm (Gf ?i4))")] |> clean "B3";
+val _ = writeln "\nB4  a rule that closes the premise at the part, another that keeps it at what the way gives";
+val _ = T ancestors ["wm", "wi"] |> proof |> hand "fam" |> gives "B4" 2 [] |> expect "B4" [("fam.wi", "WI I0 Gf"), ("fam.wm", "?i4 : I0 ==> WM (gm (Gf ?i4))")] |> clean "B4";
+val _ = writeln "\nB5  a rule that closes the premise at what the way gives, another that keeps it at the part";
+val _ = T ancestors ["wg", "ds"] |> proof |> hand "fam" |> gives "B5" 2 [] |> expect "B5" [("fam.ds", "mon (DS I0 (%i. gm (Gf i)))"), ("fam.wg", "?i1 : I0 ==> WG (Gf ?i1)")] |> clean "B5";
 
 val _ = writeln "\nC  a fact with a variable: the rule gives it its value; the way leaves it";
 val _ = T ancestors ["at0", "wm"] |> proof |> hand "gen" |> gives "C" 2 [] |> expect0 "C" [("gen.at0", "W0"), ("gen.wm", "WM (gm (F ?n))")] |> clean "C";

@@ -7,15 +7,15 @@ val st0 = begin "S0" [probe] |> x "declare [[quick_and_dirty = true]]"
   |> axioms ["zh: `hom a`", "law: `hom x ==> L x`", "fam: `i : I ==> hom i`", "sev3: `M (%x. u (v x)) ==> W3 u v c`", "mp: `M p`"]
   |> clean "the constants" |> finish;
 val none = "No template rule applies to the template argument\n  ";
-val err = "Conditional template instantiation is not allowed. Your template argument\n  `?i : I ==> hom ?i`\ncontains a premise that cannot be discharged.";
 fun T () = begin "T" [st0] |> silent;
 
 val _ = writeln "\nA   the command before the rule, on a theory: the warning; the completion makes the instance and says nothing";
 val _ = T () |> cmd "zh" |> gives "A the command" 0 [none ^ "`hom a`"] |> x "declare law [template]" |> gives "A the rule later" 1 [] |> expect "A" [("zh.law", "L a")]
   |> cmd "zh" |> gives "A the command again" 0 [] |> clean "A";
 val _ = T () |> x "declare law [template]" |> cmd "zh" |> gives "A the rule first" 1 [] |> expect "A the rule first" [("zh.law", "L a")] |> clean "A the rule first";
-(*the error stands in the same order: a fact with a premise before the rule that would close it*)
-val _ = T () |> label "\nA   a fact with a premise before any rule" |> errs "A the error at the command" err "template_instantiation fam";
+(*so it is for a fact with a premise, which the instance keeps*)
+val _ = T () |> label "\nA   a fact with a premise before any rule" |> cmd "fam" |> gives "A with a premise, the command" 0 [none ^ "`?i : I ==> hom ?i`"]
+  |> x "declare law [template]" |> gives "A with a premise, the rule later" 1 [] |> expect "A with a premise" [("fam.law", "?x : I ==> L ?x")] |> clean "A with a premise";
 
 val _ = writeln "\nB   in a named locale nothing is completed: the warning, and the command written again brings the rule in";
 val _ = T () |> x "locale Lc = fixes n :: nat assumes hn: `hom n` begin" |> cmd "hn" |> gives "B the command" 0 [none ^ "`hom n`"]

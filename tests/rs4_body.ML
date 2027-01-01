@@ -1,5 +1,5 @@
-(* rs4: what the form by hand says, word for word, and that the automatic form is silent: the error for a part with a premise that no rule closes (E, C), the
-   warning where no rule applies (N), several unifiers (S), a fact handed over again (R), where nothing is said (V) *)
+(* rs4: what the form by hand says, word for word, and that the automatic form is silent: nothing of a part with a premise at which an instance is made
+   (E, C), the warning where no rule applies (N), several unifiers (S), a fact handed over again (R), where nothing is said (V) *)
 val _ = ML_Context.eval_file ML_Compiler.flags (Path.explode "$TEMPLATE_RULES_TESTS/rs_pre.ML");
 val _ = writeln "BODY";
 val st0 = begin "S0" [probe] |> x "declare [[quick_and_dirty = true]]"
@@ -10,10 +10,6 @@ val st0 = begin "S0" [probe] |> x "declare [[quick_and_dirty = true]]"
        "part: `hom A B g & (ALL i:J. q i)`", "fam: `ALL i:J. hom (Gf i) B (ff i)`", "gA: `grp A`", "gAB: `grp A & grp B`", "gAh: `grp A & hom B B g`", "gall: `ALL x. grp (Gf x)`", "plain: `hom A B g`",
        "fals: `False ==> P`", "own: `grp A ==> grp A`", "mp: `M p`", "msc: `M (%x. sc 0 (sc 1 x))`", "mpq: `M p & grp A`", "deep: `(ALL i:J. grp (Gf i)) & grp B`"]
   |> clean "the constants" |> finish;
-val err = "Conditional template instantiation is not allowed. Your template argument";
-val cond = "`0 < ?n ==> hom {?n} B g`"; val cond2 = "`[| ?x : J; q ?x |] ==> hom (Gf ?x) A (ff ?x)`";
-val one = err ^ "\n  " ^ cond ^ "\ncontains a premise that cannot be discharged.";
-val several = err ^ "\n  " ^ cond2 ^ "\ncontains premises that cannot be discharged.";
 val none = "No template rule applies to the template argument\n  ";
 val none_any = "No template rule applies to any part of the template argument\n  ";
 fun unif rule arg = "Failed to apply template rule `" ^ rule ^ "` to the following template argument\n  `" ^ arg ^ "`\nbecause the argument and the trigger premise of the rule have multiple unifiers";
@@ -23,35 +19,39 @@ fun hand a = x ("note " ^ a ^ " [apply_templates]");
 fun auto a = x ("note " ^ a ^ " [apply_templates?]");
 val two = ["hom_img", "hom_ds"];
 
-(*the error, in its forms; the automatic form at the same fact: nothing; nothing of the command is left*)
-val _ = writeln "\nE   a part with a premise that no rule closes";
-fun E name rules a text n = T rules |> proof |> label ("\nE " ^ name)
-  |> errs ("E " ^ name) text ("note " ^ a ^ " [apply_templates]") |> says ("E " ^ name ^ ": nothing else is said") []
-  |> errs ("E " ^ name ^ ", using") text ("have True using " ^ a ^ " [apply_templates]")
-  |> errs ("E " ^ name ^ ", behind a fact that passes") text ("note plain [apply_templates] " ^ a ^ " [apply_templates]") |> says ("E " ^ name ^ ": nothing is said of the first") []
-  |> check ("E " ^ name ^ ": no instance is left") (fn st => reads st "plain.hom_img" = undef andalso reads st (a ^ ".hom_img") = undef)
-  |> silent |> auto a |> gives ("E " ^ name ^ ", automatic") n [] |> clean ("E " ^ name);
-val _ = E "one premise" ["hom_img"] "cond" one 0;
-val _ = E "several premises" two "cond2" several 0;
-(*the variables have the name that the dest rule spec gives*)
-val _ = E "several arguments" two "both" (err ^ "s\n  `0 < ?x ==> hom {?x} B g`\n  " ^ cond2 ^ "\ncontain premises that cannot be discharged.") 0;
-(*only the refused part is listed; with ? the fact is stored and the image is made*)
-val _ = E "one part of two" ["hom_img"] "part" (err ^ "\n  `?x : J ==> q ?x`\ncontains a premise that cannot be discharged.") 1;
+(*the fact by hand in a note, before a goal, behind the fact plain, and after the automatic form, which makes only the instances without a premise of the fact*)
+val _ = writeln "\nE   a part with a premise";
+fun E name rules a (n_auto, n, n_both) text rows = T rules |> proof |> label ("\nE " ^ name)
+  |> hand a |> gives ("E " ^ name) n text |> expect ("E " ^ name) rows |> clean ("E " ^ name)
+  |> (fn _ => T rules) |> proof |> ok ("E " ^ name ^ ", using") ("have True using " ^ a ^ " [apply_templates]") |> gives ("E " ^ name ^ ", using") n text
+  |> (fn _ => T rules) |> proof |> x ("note plain [apply_templates?] " ^ a ^ " [apply_templates]") |> gives ("E " ^ name ^ ", behind another fact") n_both text
+  |> clean ("E " ^ name ^ ", behind another fact")
+  |> (fn _ => T rules) |> proof |> auto a |> gives ("E " ^ name ^ ", automatic") n_auto [] |> hand a |> gives ("E " ^ name ^ ", then by hand") (n - n_auto) text
+  |> expect ("E " ^ name ^ ", then by hand") rows |> clean ("E " ^ name ^ ", then by hand");
+val _ = E "one premise" ["hom_img"] "cond" (0, 1, 2) [] [("cond.hom_img", "0 < ?n1 ==> img {?n1} B g")];
+val _ = E "several premises" two "cond2" (0, 1, 2) [] [("cond2.hom_img", "[| ?x1 : J; q ?x1 |] ==> img (Gf ?x1) A (ff ?x1)"), ("cond2.hom_ds", undef)];
+(*two parts, each with premises*)
+val _ = E "several arguments" two "both" (0, 2, 3) [] [("both.hom_img", "0 < ?x4 ==> img {?x4} B g, [| ?x7 : J; q ?x7 |] ==> img (Gf ?x7) A (ff ?x7)"), ("both.hom_ds", undef)];
+(*nothing is said of the part to which no rule applies; the other part is the fact plain*)
+val _ = E "one part of two" ["hom_img"] "part" (1, 1, 1) [] [("part.hom_img", "img A B g")];
 (*no rule at all*)
-val _ = T [] |> proof |> label "\nE no rule at all" |> errs "E no rule at all" one "note cond [apply_templates]" |> auto "cond" |> gives "E no rule at all, automatic" 0 [] |> clean "E no rule at all";
-(*a variable as conclusion: no error of its own, since such a theorem always has a premise; then an argument one of whose premises is its own conclusion*)
-val _ = T two |> proof |> label "\nE a variable as conclusion" |> errs "E a variable as conclusion" (err ^ "\n  `False ==> ?P`\ncontains a premise that cannot be discharged.") "note fals [apply_templates]" |> auto "fals" |> gives "E a variable as conclusion, automatic" 0 [] |> clean "E R2";
-val _ = T ["chn"] |> proof |> label "\nE its own conclusion" |> errs "E its own conclusion" (err ^ "\n  `grp A ==> grp A`\ncontains a premise that cannot be discharged.") "note own [apply_templates]";
+val _ = E "no rule at all" [] "cond" (0, 0, 0) [none ^ "`0 < ?n ==> hom {?n} B g`"] [];
+(*no rule is tried at a variable as conclusion; then an argument one of whose premises is its own conclusion*)
+val _ = E "a variable as conclusion" two "fals" (0, 0, 1) [none ^ "`False ==> ?P`"] [("fals.hom_img", undef)];
+val _ = E "its own conclusion" ["hom_img"] "own" (0, 0, 1) [none ^ "`grp A ==> grp A`"] [];
 (*the command is by hand, in both its forms*)
-val _ = T two |> label "\nE the command" |> errs "E the command" one "template_instantiation cond" |> errs "E the command, saturated" one "template_instantiation (saturated) cond"
-  |> errs "E the command, behind a fact that passes" several "template_instantiation plain cond2" |> check "E the command: nothing is left" (fn st => reads st "plain.hom_img" = undef) |> says "E the command: nothing is said" [];
+val _ = T two |> label "\nE the command" |> cmd "cond" |> gives "E the command" 1 [] |> expect "E the command" [("cond.hom_img", "0 < ?n ==> img {?n} B g")] |> clean "E the command";
+val _ = T two |> cmd "(saturated) cond" |> gives "E the command, saturated" 1 [] |> clean "E the command, saturated";
+val _ = T two |> cmd "plain cond2" |> gives "E the command, behind another fact" 3 []
+  |> expect "E the command, behind another fact" [("plain.hom_img", "img A B g"), ("cond2.hom_img", "[| ?x : J; q ?x |] ==> img (Gf ?x) A (ff ?x)")] |> clean "E the command, behind another fact";
 
-(*a part that makes an instance at one rule and is not closed at another is no error*)
-val _ = writeln "\nC   closed at one rule and not at another";
-val _ = List.app (fn (form, f) => ignore (T two |> proof |> label ("\nC " ^ form) |> f "fam" |> gives ("C " ^ form) 1 [] |> expect ("C " ^ form) [("fam.hom_ds", "hom (DS J Gf) B (ds J ff)"), ("fam.hom_img", undef)] |> clean ("C " ^ form))) [("by hand", hand), ("automatic", auto)];
-val _ = T ["hom_img"] |> proof |> label "\nC without the rule that closes it" |> errs "C without the rule that closes it" (err ^ "\n  `?x : J ==> hom (Gf ?x) B (ff ?x)`\ncontains a premise that cannot be discharged.") "note fam [apply_templates]"
-  (*another template rule can remove the error*)
-  |> x "note hom_ds [template]" |> hand "fam" |> gives "C with it" 1 [] |> clean "C with it";
+(*one rule closes the premise of the part, another keeps it*)
+val _ = writeln "\nC   closed at one rule and kept at another";
+val closed = ("fam.hom_ds", "hom (DS J Gf) B (ds J ff)"); val image = "?x1 : J ==> img (Gf ?x1) B (ff ?x1)";
+val _ = T two |> proof |> label "\nC by hand" |> hand "fam" |> gives "C by hand" 2 [] |> expect "C by hand" [closed, ("fam.hom_img", image)] |> clean "C by hand";
+val _ = T two |> proof |> label "\nC automatic" |> auto "fam" |> gives "C automatic" 1 [] |> expect "C automatic" [closed, ("fam.hom_img", undef)] |> clean "C automatic";
+val _ = T ["hom_img"] |> proof |> label "\nC without the rule that closes it" |> hand "fam" |> gives "C without the rule that closes it" 1 [] |> expect "C without the rule that closes it" [("fam.hom_img", image)]
+  |> x "note hom_ds [template]" |> hand "fam" |> gives "C with it" 1 [] |> expect "C with it" [closed] |> clean "C with it";
 
 (*the warning where no rule is applied to any part*)
 val _ = writeln "\nN   no rule applies";
@@ -73,7 +73,7 @@ val _ = N "S in one part of two" ["sev"] "mpq" [unif "sev" "M p"] 0;
 
 (*what is said is decided at each hand-over by hand from the fact and the rules of now*)
 val _ = writeln "\nR   the fact handed over again";
-val _ = T two |> proof |> label "\nR automatic, then by hand" |> auto "cond" |> gives "R automatic" 0 [] |> errs "R then by hand" one "note cond [apply_templates]" |> errs "R by hand again" one "note cond [apply_templates]"
+val _ = T two |> proof |> label "\nR automatic, then by hand" |> auto "cond" |> gives "R automatic" 0 [] |> hand "cond" |> gives "R then by hand" 1 [] |> hand "cond" |> gives "R by hand again" 0 []
   |> auto "gA" |> hand "gA" |> gives "R nothing applies" 0 [none ^ "`grp A`"] |> auto "plain" |> gives "R plain" 1 [] |> hand "plain" |> gives "R plain by hand: hom_ds, which the automatic form passed over" 1 [] |> hand "plain" |> gives "R plain once more" 0 [] |> clean "R";
 (*after a hand-over at a lower limit*)
 val _ = T ["hom_img"] |> proof |> label "\nR the limit raised" |> x "note [[forward_app_limit = 0]]" |> hand "plain" |> says "R at the limit 0" [] |> x "note [[forward_app_limit = 100]]" |> hand "plain" |> says "R raised" [] |> clean "R the limit";
@@ -82,7 +82,7 @@ val _ = T ["hom_img"] |> proof |> label "\nR a rule that does not fit" |> hand "
 
 (*said only where the context is really visible*)
 val _ = writeln "\nV   where nothing is said";
-val _ = T two |> label "\nV a bundle" |> x "bundle bn = cond [apply_templates] gA [apply_templates]" |> says "V a bundle" [] |> proof |> x "include bn" |> gives "V included" 0 [] |> clean "V a bundle";
+val _ = T two |> label "\nV a bundle" |> x "bundle bn = cond [apply_templates] gA [apply_templates]" |> says "V a bundle" [] |> silent |> proof |> x "include bn" |> gives "V included" 1 [] |> expect "V included" [("cond.hom_img", "0 < ?n1 ==> img {?n1} B g")] |> clean "V a bundle";
 (*in the locale the fact has no premise; the applications that Isabelle makes at the other levels say nothing*)
 val _ = T two |> label "\nV a locale" |> x "locale L = fixes n :: nat assumes pos: `0 < n` begin" |> x "lemma K [apply_templates]: `hom {n} B g` by (rule cond, rule pos)" |> says "V a lemma in a locale" [] |> x "end" |> x "context L begin" |> says "V the locale again" [] |> x "end" |> clean "V a locale";
 (*below the fact handed over: silent, at what a chain rule hands on*)

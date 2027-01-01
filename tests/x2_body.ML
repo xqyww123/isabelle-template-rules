@@ -20,12 +20,8 @@ val _ = st0 |> at "context begin, lemma" ["context begin"] "lemma rl [template]:
 val _ = st0 |> at "context fixes, declare" ["context fixes z :: nat begin"] "declare rd [template]" |> exec "template_instantiation k" |> expect "context fixes, declare" [("k.rd", undef)];
 val _ = st0 |> at "context assumes, declare" ["context fixes z :: nat assumes az: \"Q z\" begin"] "declare rd [template on \"P x\"]" |> exec "template_instantiation k" |> expect "context assumes, declare" [("k.rd", undef)]
   |> exec "end" |> rules;
-(*a theorem of the theory declared without a pattern in an unnamed block with an assumption takes that assumption as its trigger
-  premise, and the command at the assumption gives the rule itself*)
-val _ = Tpl.reset ();
-val _ = st0 |> at "context assumes P z, declare without a pattern" ["context fixes z :: nat assumes az: \"P z\" begin"] "declare rd [template]" |> exec "template_instantiation az" |> made 1 "context assumes P z, declare without a pattern"
-  |> equal "context assumes P z, declare without a pattern: the instance is the rule itself" (fn st => Tpl.given (Context.Proof (Toplevel.context_of st))
-      |> map (oneline o Syntax.string_of_term (Config.put show_markup false (Toplevel.context_of st))) |> commas) "P ?x ==> D ?x";
+(*a theorem of the theory declared without a pattern in an unnamed block with an assumption: the trigger premise could be that assumption*)
+val _ = st0 |> exec "context fixes z :: nat assumes az: \"P z\" begin" |> fails_with "context assumes P z, declare without a pattern" "needs a pattern: its context has the premise   \"P z\"" "declare rd [template]";
 val _ = st0 |> at "in L, declare" ["context L begin"] "declare rd [template]" |> exec "template_instantiation h" |> expect "in L, declare" [("h.rd", undef)];
 val _ = st0 |> at "in a proof, note" ["notepad begin"] "note rd [template]" |> exec "note k [apply_templates]" |> expect "in a proof, note" [("k.rd", "D c")];
 val _ = summary ();

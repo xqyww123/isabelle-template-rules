@@ -37,7 +37,7 @@ val _ = writeln "\nL4  an entailment registered after the fact: not completed; t
 val _ = T [] [] |> cmd "hG" |> entails ["grp_mon"] |> silent |> templates ["wm"] |> gives "L4 the rule" 0 [] |> cmd "hG" |> gives "L4 the command again" 1 []
   |> expect "L4" [("hG.wm", "WM (gm G0)")] |> clean "L4";
 val _ = writeln "\nL5  a family";
-val _ = T ancestors [] |> axioms ["wb: `(!!i. i : I ==> grp (H i)) ==> WI I H`"] |> templates ["wb"] |> cmd "ball" |> silent |> templates ["wm"] |> gives "L5 wm" 0 [] |> templates ["ds"] |> gives "L5 ds" 1 [] |> expect "L5" [("ball.ds", "mon (DS I0 (%i. gm (Gf i)))")] |> clean "L5";
+val _ = T ancestors [] |> axioms ["wb: `(!!i. i : I ==> grp (H i)) ==> WI I H`"] |> templates ["wb"] |> cmd "ball" |> silent |> templates ["wm"] |> gives "L5 wm" 1 [] |> templates ["ds"] |> gives "L5 ds" 1 [] |> expect "L5" [("ball.wm", "?x2 : I0 ==> WM (gm (Gf ?x2))"), ("ball.ds", "mon (DS I0 (%i. gm (Gf i)))")] |> clean "L5";
 val _ = writeln "\nL6  a dest rule declared later: the way is asked at the new parts, for the instances and for the index";
 val _ = T ["grp_mon", "grp_sg"] ["wm"] |> cmd "pack" |> silent |> x "declare pk1 [template_argument_dest]" |> gives "L6 the dest rule" 1 []
   |> equal "L6 the index" index "pk G0 3 by grp G0, mon (gm G0), sg (ms (gm G0))" |> templates ["ws"] |> gives "L6 a rule after it" 1 []

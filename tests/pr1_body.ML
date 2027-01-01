@@ -48,10 +48,10 @@ val _ = T ()
        "  qs [template_chain! \"k.l\" on \"Q ?x\" [\"HOL.intro\"]]: Q ?x ==> S ?x ?y",
        "  [template on \"P ?x\"]: P ?x ==> S ?x ?x"] @ dest @ ["  R ?x ==> ?x = ?x & Q ?x"]);
 
-val _ = writeln "\nC  in a block with an assumption the trigger premise of a rule declared there is the assumption, a premise of the rule as the block has it; after `end` the theory has the exported rule";
+val _ = writeln "\nC  in a block with an assumption that is the trigger premise of a rule declared there: it is a premise of the rule as the block has it; after `end` the theory has the exported rule";
 val _ = T ()
   |> x "context fixes n assumes h: `P n` begin"
-  |> x "lemma a [template [simp]]: `S n y ==> Q y` sorry"
+  |> x "lemma a [template on `P n` [simp]]: `S n y ==> Q y` sorry"
   |> prints "C in the block" (["template rules:", "  a [template on \"P n\" [\"simp\"]]: [| S n ?y; P n |] ==> Q ?y"] @ dest)
   |> x "end"
   |> prints "C after end" (["template rules:", "  a [template on \"P ?n\" [\"simp\"]]: [| P ?n; S ?n ?y |] ==> Q ?y"] @ dest);

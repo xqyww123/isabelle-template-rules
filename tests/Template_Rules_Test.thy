@@ -57,6 +57,7 @@ test_body \<open>b1_patched_body.ML\<close>
 test_body \<open>b3_body.ML\<close>
 test_body \<open>b6_body.ML\<close>
 test_body \<open>bd1_patched_body.ML\<close>
+test_body \<open>bd2_patched_body.ML\<close>
 test_body \<open>bh1_patched_body.ML\<close>
 test_body \<open>bk1_patched_body.ML\<close>
 test_body \<open>bu1_body.ML\<close>
@@ -82,6 +83,9 @@ test_body \<open>eh1_body.ML\<close>
 test_body \<open>eq2_patched_body.ML\<close>
 test_body \<open>ff1_body.ML\<close>
 test_body \<open>fm1_body.ML\<close>
+test_body \<open>fp1_body.ML\<close>
+test_body \<open>fp2_body.ML\<close>
+test_body \<open>fp3_body.ML\<close>
 test_body \<open>g1_body.ML\<close>
 test_body \<open>g2_body.ML\<close>
 test_body \<open>g3_patched_body.ML\<close>
@@ -92,6 +96,7 @@ test_body \<open>ho1_body.ML\<close>
 test_body \<open>hw1_body.ML\<close>
 test_body \<open>hw2_body.ML\<close>
 test_body \<open>hw3_patched_body.ML\<close>
+test_body \<open>hw4_body.ML\<close>
 test_body \<open>iv1_patched_body.ML\<close>
 test_body \<open>iv2_body.ML\<close>
 test_body \<open>iv3_body.ML\<close>
@@ -106,6 +111,7 @@ test_body \<open>iv11_body.ML\<close>
 test_body \<open>ix1_patched_body.ML\<close>
 test_body \<open>ix2_patched_body.ML\<close>
 test_body \<open>jn1_body.ML\<close>
+test_body \<open>jn1_patched_body.ML\<close>
 test_body \<open>k1_body.ML\<close>
 test_body \<open>kx1_body.ML\<close>
 test_body \<open>l1_body.ML\<close>
@@ -113,6 +119,8 @@ test_body \<open>ld1_body.ML\<close>
 test_body \<open>ld2_body.ML\<close>
 test_body \<open>ld3_patched_body.ML\<close>
 test_body \<open>ld4_body.ML\<close>
+test_body \<open>lf1_body.ML\<close>
+test_body \<open>lf2_patched_body.ML\<close>
 test_body \<open>li1_patched_body.ML\<close>
 test_body \<open>lp1_body.ML\<close>
 test_body \<open>lz1_body.ML\<close>
@@ -197,6 +205,7 @@ test_body \<open>tg1_body.ML\<close>
 test_body \<open>tg2_body.ML\<close>
 test_body \<open>tg3_body.ML\<close>
 test_body \<open>tg4_patched_body.ML\<close>
+test_body \<open>tp1_body.ML\<close>
 test_body \<open>w1_patched_body.ML\<close>
 test_body \<open>w2_body.ML\<close>
 test_body \<open>wd1_body.ML\<close>

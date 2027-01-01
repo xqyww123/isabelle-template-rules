@@ -40,14 +40,19 @@ sig
   val curve_bound: walk -> int
   val left: walk -> unit
   val at_end: walk -> (Context.generic -> Context.generic) -> unit
-  (*the walk runs in a context that is not visible: a warning of a step, given where the context of
-    the hand-over that began the walk speaks*)
+  (*the walk runs in a context that is not visible.  cond_warning: a warning of the step, given
+    where the walk speaks.  is_visible: whether the context of the hand-over that began the walk
+    is visible (Context_Position.is_visible_generic), also in a walk that says nothing, as the
+    first that a command's note begins*)
   val cond_warning: walk -> (unit -> string) -> unit
+  val is_visible: walk -> bool
   val together: (Context.generic -> Context.generic) -> Context.generic -> Context.generic
   val hand_over: node -> Context.generic -> Context.generic
-  (*for what a package does where a list applies its attribute: whether a walk runs; an action for
-    the time when the running walk has ended, at once where none runs*)
-  val running: Context.generic -> bool
+  (*for what a package does where a list applies its attribute: whether a walk runs, true also
+    while the list of a declaration is read, in a context that is dropped, and false where the
+    note of a command applies the list; an action for the time when the running walk has ended,
+    at once where none runs*)
+  val running: bool Config.T
   val when_ended: (Context.generic -> Context.generic) -> Context.generic -> Context.generic
   (*what another package has made of a fact*)
   val hand_on: {fact: thm, name: binding option, qualifier: binding} -> thm list ->
@@ -120,6 +125,7 @@ val curve_bound = Forward_Walk.curve_bound;
 val left = Forward_Walk.left;
 val at_end = Forward_Walk.at_end;
 val cond_warning = Forward_Walk.cond_warning;
+val is_visible = Forward_Walk.is_visible;
 fun together f = Forward_Walk.together f o Template_Record.enter_walk;
 fun hand_over node = Forward_Walk.hand_over NONE node o Template_Record.enter_walk;
 val running = Forward_Walk.running;
@@ -229,7 +235,10 @@ val _ =
       "declaration of chain rule" #>
     Attrib.setup \<^binding>\<open>template_argument_dest\<close>
       (Attrib.add_del Template_Declaration.dest_add Template_Declaration.dest_del)
-      "declaration of template dest rule");
+      "declaration of template dest rule" #>
+    Attrib.setup \<^binding>\<open>template_parameter\<close>
+      (Attrib.add_del Template_Declaration.parameter_add Template_Declaration.parameter_del)
+      "declaration of template parameter");
 
 end;
 
@@ -367,25 +376,28 @@ val auto_apply_templates_at_context =
 
 (*concept's function first, whatever the flags of this package say: a premise about a concept that
   it learns from the facts is then not left on their instances.  In a header also the facts of the
-  element "notes" are indexed, which are no assumptions*)
+  element "notes" are indexed, which are no assumptions.  The instances that a walk binds go to
+  neither: what they handed on would escape the limit of the walk*)
 fun take_indexed ths ctxt0 =
-  let
-    val ctxt =
-      (case Concept_Functions.lookup (Proof_Context.theory_of ctxt0) of
-        SOME {indexed_facts, ...} => indexed_facts ths ctxt0
-      | NONE => ctxt0);
-    val is_header = the_default (K false) Forward_Walk.is_header;
-    val is_due =
-      if Config.get ctxt auto_apply_templates then K true
-      else if Config.get ctxt auto_apply_templates_at_context andalso is_header ctxt
-      then member Thm.eq_thm_prop (Assumption.all_prems_of ctxt)
-      else K false;
-    val apply = Thm.attribute_declaration (apply_templates_query NONE NONE);
-  in
-    (case filter is_due ths of
-      [] => ctxt
-    | due => Context.proof_map (together (fold apply due)) ctxt)
-  end;
+  if Template_Application.binds_instances ctxt0 then ctxt0
+  else
+    let
+      val ctxt =
+        (case Concept_Functions.lookup (Proof_Context.theory_of ctxt0) of
+          SOME {indexed_facts, ...} => indexed_facts ths ctxt0
+        | NONE => ctxt0);
+      val is_header = the_default (K false) Forward_Walk.is_header;
+      val is_due =
+        if Config.get ctxt auto_apply_templates then K true
+        else if Config.get ctxt auto_apply_templates_at_context andalso is_header ctxt
+        then member Thm.eq_thm_prop (Assumption.all_prems_of ctxt)
+        else K false;
+      val apply = Thm.attribute_declaration (apply_templates_query NONE NONE);
+    in
+      (case filter is_due ths of
+        [] => ctxt
+      | due => Context.proof_map (together (fold apply due)) ctxt)
+    end;
 
 val _ =
   add_indexed_facts |> Option.app (fn add =>

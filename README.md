@@ -3,9 +3,9 @@
 A law about a predicate, such as `additive f ⟹ f (x + y) = f x + f y`, is used one fact at a time: once
 `additive triple` is proved, you want `triple (x + y) = triple x + triple y`, as a simp rule. This package makes such
 theorems for you. Declare the law a *template rule* and say once how its instances are to be used (`simp`, `intro`,
-…). When you then *apply the templates* to a fact, Isabelle resolves it with the *trigger premise*, by default the
-first premise, of every template rule that it fits. Each result is an *instance* of the rule: it gets a name, and the
-attributes of the rule are applied to it. The package is for Isabelle2026 (see [Installation](#installation)).
+…). When you then *apply the templates* to a fact, Isabelle resolves it with one premise, the *trigger premise*, of
+every template rule that it fits. Each result is an *instance* of the rule: it gets a name, and the attributes of the
+rule are applied to it. The package is for Isabelle2026 (see [Installation](#installation)).
 
 ## An example
 
@@ -48,11 +48,12 @@ at each the simplifier tries to prove that the function is additive.
 
 | Attribute | Meaning |
 | --- | --- |
-| `template` | the first premise is the trigger premise |
+| `template` | the trigger premise is the marked one, else the first one; see [The trigger premise](#the-trigger-premise) |
 | `template [simp, intro]` | the same; these attributes are applied to each instance, in this order |
 | `template on "mono _" [simp]` | the trigger premise is the first premise that the pattern fits |
 | `template_chain …` | a chain rule, see below; pattern and list as for `template` |
 | `template del` | removes every template rule of this theorem, chain rules too |
+| `template_parameter` | marks a predicate, at its definition: without a pattern, the premise with it is the trigger premise |
 
 A rule has one trigger premise. Its other premises stay on the instances:
 
@@ -66,11 +67,47 @@ lemma map_le [template on "mono _"]: "x ≤ y ⟹ mono f ⟹ f x ≤ f y" by (ru
   the declaration; if an attribute fails there, the error prints the instance on which it was tried.
 - Write `template` on the lemma, or with `lemmas`, as in `lemmas r1 [template] = r [of _ 1]`. A rule attribute before
   it (`[of _ 1, template]`), and `declare r [template]` inside `context … begin` or a locale, give a rule without a
-  name: its instances get no names, but their attributes all the same.
-- In `context assumes A begin … end` a lemma has `A` as its first premise after `end`, and the trigger premise is
-  looked for in that form: without a pattern it is `A`. Write a pattern there.
+  name: its instances get no names, and `fact` does not find them, but their attributes are applied all the same.
 - A composition law, `additive f ⟹ additive g ⟹ additive (λx. f (g x))`, is better an `intro` rule: as a template rule
   it makes one more rule of every fact, whether a goal asks for it or not.
+
+### The trigger premise
+
+Without a pattern, the trigger premise is the one whose predicate is marked as a *template parameter*, wherever it
+stands. Mark the predicates that your laws are about where you define them:
+
+```isabelle
+definition idempotent :: "(nat ⇒ nat) ⇒ bool" where [template_parameter]: "idempotent f ⟷ (∀x. f (f x) = f x)"
+lemma idem_fix [template]: "y = f x ⟹ idempotent f ⟹ f y = y" by (simp add: idempotent_def)
+```
+
+- `template_parameter` stands on an equation and marks the constant at the head of the left side, or `C` where that is
+  `x ∈ C …`. For a predicate defined elsewhere write `declare inj_on_def [template_parameter]`;
+  `template_parameter del` removes the mark.
+- An abbreviation has no mark of its own: `inj_def` marks `inj_on`. `surj f` abbreviates the equation
+  `range f = UNIV` and cannot be marked: write `on "surj _"`.
+- A premise `f ∈ hom G H` counts if `hom` is marked. So does a premise with parameters and assumptions, by its
+  conclusion: `⋀i. i ∈ I ⟹ idempotent (F i)`.
+- Several marked premises are an error that prints them: write the one you mean after `on`.
+- If no premise is marked, the first one is the trigger premise.
+- A lemma is stored with the premises of its context: `A` in `context assumes A begin … end`, `group 𝒮` in the block
+  of a concept (`context group begin`, `lemma (in group)`; the command `concept` is not part of this package). The
+  trigger premise is looked for in that form. If none is marked, there must be only one premise in all, as in
+  `lemma (in group) one_closed [template [simp]]: "1 ∈ carrier"`, whose trigger premise is `group 𝒮`. Otherwise the
+  declaration is an error that prints the premises of the context: write the one you mean, or a premise of the lemma,
+  after `on`.
+- The assumptions of a locale `L` are not among these premises. To make `L …` the trigger premise of a lemma `foo` of
+  the locale, write `declare L.foo [template]` on the theory, where `L …` is its first premise.
+- In the block of a concept the same holds for `lemmas`, `declare` and `bundle` at a fact in the form that it has there,
+  as `foo [of_concept _]`. Under its name, `foo` has `group 𝒮` as its first premise already: `declare foo [template]`
+  takes that one if no premise is marked.
+- A mark leaves the rules declared before it as they are. But a `template` in a list looks for its trigger premise
+  anew at each instance, and Isabelle repeats the declarations of a locale when the locale is opened or interpreted:
+  the marks count that are there by then. So a mark that comes later can change the trigger premise. So can a marked
+  `A` where this happens in `context assumes A begin`: it goes before an unmarked premise of the rule. A pattern
+  prevents both.
+- A mark from the header of a context (`notes`, `includes`, `opening`) counts in that context only. The rule that the
+  theory or the locale keeps goes by the marks there: mark the predicate there, or write a pattern.
 
 ### Chain rules
 
@@ -84,6 +121,10 @@ lemma
   shows "f a ≤ f (a + b)"
   by (rule h.map_le) simp
 ```
+
+An instance that keeps a premise of the rule, as that of `additive f ⟹ f 1 ≠ 0 ⟹ strict_mono f`, is itself a fact with
+a premise (see [Facts with a premise](#facts-with-a-premise)): the instances made from it keep `f 1 ≠ 0` too, and the
+automatic form makes none from it.
 
 With `template_chain!` the templates are applied to the rule's instance as they are to the fact itself: also by the
 command `template_instantiation`, and at any limit (see [Applying templates](#applying-templates)). A name after
@@ -115,8 +156,9 @@ definition additives :: "(nat ⇒ nat) set" where "additives = {f. additive f}"
 lemma additivesD [template_argument_dest]: "f ∈ additives ⟹ additive f" by (simp add: additives_def)
 ```
 
-- A part can keep a premise: `∀i∈I. additive (F i)` gives `i ∈ I ⟹ additive (F i)`. Only a trigger premise that
-  assumes this premise takes such a part, as in `(⋀i. i ∈ I ⟹ additive (F i)) ⟹ additive (λx. ∑i∈I. F i x)`.
+- A part can keep a premise: `∀i∈I. additive (F i)` gives `i ∈ I ⟹ additive (F i)`. A trigger premise that assumes
+  this premise closes it, as in `(⋀i. i ∈ I ⟹ additive (F i)) ⟹ additive (λx. ∑i∈I. F i x)`. For any other rule see
+  [Facts with a premise](#facts-with-a-premise).
 - A trigger premise that a dest rule opens, such as `A ∧ B`, is refused as `not atomic`: state the rule about one
   part. A dest rule declared later disables the template rules whose trigger premises it opens, with a warning.
 - `print_template_rules` prints the template rules, each with the attribute that declares it, and the dest rules.
@@ -130,15 +172,15 @@ lemma additivesD [template_argument_dest]: "f ∈ additives ⟹ additive f" by (
 | in a theory or a context | `template_instantiation h tr` |
 | in a locale | `template_instantiation (in L) h` |
 
-The instances of the attribute end with the proof or the context. The command states its instances as lemmas of the
-theory or the locale; an interpretation of the locale has them too. For a lemma of a theory or a locale use the
-command, not the attribute. Search tools such as Sledgehammer find an instance where the templates were applied;
-elsewhere they have the rule and the fact.
+The instances of the attribute end with the proof or the context. Until then they are found by their propositions too,
+as facts that you note: by the method `fact`, and by a literal fact such as `‹f (a + b) = f a + f b›`. The command
+states its instances as lemmas of the theory or the locale; an interpretation of the locale has them too. For a lemma
+of a theory or a locale use the command, not the attribute. Search tools such as Sledgehammer find an instance where
+the templates were applied; elsewhere they have the rule and the fact.
 
 `apply_templates` takes up to three arguments, in this order: `apply_templates? (limit 300) k`.
-- `?` is the form for automatic use: it is silent where no template rule applies (else a warning) and where a part
-  that keeps a premise gets no instance (else the error `Conditional template instantiation is not allowed`), and it
-  makes no instance in which a variable of the trigger premise stays open.
+- `?` is the form for automatic use: it is silent where no template rule applies (else a warning), and it makes neither
+  an instance that keeps a premise of the fact nor one in which a variable of the trigger premise stays open.
 - `(limit N)` sets the limit of the fact it is written on, for that proof or context: later automatic applications to
   the fact keep to `N`. `apply_templates` written on it again without `(limit N)` returns it to the limit of the
   options (see [Limits and loops](#limits-and-loops)).
@@ -163,8 +205,33 @@ How far chain rules are followed:
 
 ### Facts with a premise
 
-A family such as `F: ⋀i. i < n ⟹ additive (F i)` is no fact about one function, and the automatic form passes it over.
-Declared a chain rule, it gives the laws of `F i` for each fact `i < n` to which the templates are applied after it:
+Made by the command or by `apply_templates` without `?`, an instance keeps the premises of the fact. They stand where
+the trigger premise stood, as in `map_add[OF F]`:
+
+```isabelle
+lemma
+  assumes F [apply_templates]: "⋀i. i < n ⟹ additive (F i)"
+  shows "∀i<n. F i (a + b) = F i b + F i a"
+  by simp
+```
+
+Here `F.map_add` is `?i < n ⟹ F ?i (?x + ?y) = F ?i ?x + F ?i ?y`, and the simplifier proves `?i < n` where it uses
+the law. A fact `i < n` of the proof has to be given to the method (`using i`).
+
+- `dest`, `elim` and `OF` in the attribute list read the first premise of the instance. If the trigger premise is the
+  first premise of the rule, that is now the premise of the fact: `dest` and `elim` take it without a message, and an
+  `OF` whose theorem does not fit it gives a warning and no instance. For such a rule put the trigger premise behind,
+  as in `map_le` above: the first premise of its instance is `?x ≤ ?y` in any case. In the block of a concept,
+  `forward_format` of `concept` puts the block's premise behind; name it by a pattern:
+  `[forward_format, template on "group 𝒮" [dest]]`. A `template` in the list looks for its own trigger premise in the
+  instance too: write a pattern there.
+- A rule that consumes its trigger premise (`consumes`) consumes the premises of the fact in its place. Give `cases` a
+  fact for each: with fewer facts, the first case name goes to a premise that is left.
+- No instance is made where the trigger premise is a case with a name, nor where it has parameters or assumptions that
+  do not close the premises (see [Taking a fact apart](#taking-a-fact-apart)).
+
+The automatic form does not make these instances. Declared a chain rule, `F` gives the laws of `F i`, without the
+premise, for each fact `i < n` to which the templates are applied after it:
 
 ```isabelle
 lemma
@@ -173,15 +240,10 @@ lemma
   by simp
 ```
 
-Here `i.F` is `additive (F i)` and `i.map_add` is `F i (?x + ?y) = F i ?x + F i ?y`. State the family before the facts
-for its indices. A goal that has no fact for the index is not reached this way; cite the law there:
-
-```isabelle
-lemma
-  assumes F: "⋀i. i < n ⟹ additive (F i)"
-  shows "∀i<n. F i (a + b) = F i b + F i a"
-  by (simp add: map_add[OF F])
-```
+Here `i.F` is `additive (F i)` and `i.map_add` is `F i (?x + ?y) = F i ?x + F i ?y`. State `F` before the facts for its
+indices. A goal that has no fact for the index, as `∀i<n. …` above, is not reached this way. For the members of a set,
+`⋀g. g ∈ S ⟹ additive g`, use the chain rule: the instance that keeps the premise is
+`?g ∈ S ⟹ ?g (?x + ?y) = ?g ?x + ?g ?y`, and its left side fits every function applied to a sum.
 
 ### Applying them automatically
 
@@ -228,10 +290,11 @@ theorem.
 - At the limit a warning says so, and what was made is kept. Raise it for one fact with `apply_templates (limit N)`.
 - An instance whose term size is above 100000 is not made, at any limit; a warning names the rule.
 - A chain rule that fits its own instances, such as `additive f ⟹ additive (twice f)` for a constant `twice`, is
-  stopped after one round, with a warning that prints the round. Not every loop is recognised:
-  `additive f ⟹ additive (λx. f (f x))` runs up to the limit in a proof, and under `(saturated)` up to the term size
-  100000. Isabelle then takes minutes to print these instances: `declare [[show_results = false]]` turns the printing
-  of a command off, and `(saturated N)` with a small `N` stops such a rule with an error at once.
+  stopped after one round, with a warning that prints the round. Not every loop is recognised. One through facts with
+  a premise is not, as that of `additive f ⟹ f 1 ≠ 0 ⟹ additive (twice f)`: `apply_templates` without `?` runs up to
+  the limit there. `additive f ⟹ additive (λx. f (f x))` runs up to the limit in a proof, and under `(saturated)` up
+  to the term size 100000. Isabelle then takes minutes to print these instances: `declare [[show_results = false]]`
+  turns the printing of a command off, and `(saturated N)` with a small `N` stops such a rule with an error at once.
 
 ## ML interface
 
@@ -249,7 +312,8 @@ setup ‹Context.theory_map (Template_Rules.add_rule
 
 `trigger` is the number of the trigger premise, and `chain` is `SOME {bang, qualifier}` for a chain rule. The
 templates were applied to `tr` above, so it gets `tr.map_double` at once. The comments in `template_rules.ML` describe
-the rest of the signature, with the interface by which another package adds steps of its own.
+the rest of the signature, with the interface by which another package adds steps of its own and the `bool Config.T`
+`running`, which tells an attribute whether the templates are being applied.
 
 ## Installation
 

@@ -8,8 +8,8 @@ fun T ents rules = begin "T" [base] |> entails ents |> templates rules |> silent
 val _ = writeln "\nQ1a  several unifiers at what the way gives: the warning prints that, and nothing else is said";
 val sev = "Failed to apply template rule `sev` to the following template argument\n  `mon (gm G0)`\nbecause the argument and the trigger premise of the rule have multiple unifiers";
 val _ = T ancestors ["sev"] |> proof |> hand "hG" |> gives "Q1a" 0 [sev] |> clean "Q1a";
-val _ = writeln "\nQ1c  a rule that closes the premise of the family, then one through the way that does not: nothing is said";
-val _ = T ancestors ["wi"] |> proof |> hand "fam" |> gives "Q1c wi alone" 1 [] |> x "note wm [template]" |> hand "fam" |> gives "Q1c wm added" 0 [] |> clean "Q1c";
+val _ = writeln "\nQ1c  a rule that closes the premise of the family, then one through the way that keeps it: nothing is said";
+val _ = T ancestors ["wi"] |> proof |> hand "fam" |> gives "Q1c wi alone" 1 [] |> x "note wm [template]" |> hand "fam" |> gives "Q1c wm added" 1 [] |> clean "Q1c";
 
 val _ = writeln "\nQ2b  the rule reaches what the way gives, with no other rule at mon";
 val _ = level ["wg"] "grp G1" |> made "Q2b" 5 |> expect "Q2b" [("k.two.wg", "WG G1"), ("k.two.lr", "WM (gm G1)")] |> silent |> hand "k" |> made "Q2b the fact again" 0 |> clean "Q2b";

@@ -1,5 +1,5 @@
 (* rs1: one rule at one argument: the premises of the argument are closed by the assumptions of the trigger premise; where one is left, no instance is
-   made (Left).  S: arguments and trigger premises of many forms; P: special trigger premises; W: whole hand-overs. *)
+   made (Left).  At a trigger premise without parameters and assumptions they stay on the instance, where the trigger premise stood.  S: arguments and trigger premises of many forms; P: special trigger premises; W: whole hand-overs. *)
 val _ = ML_Context.eval_file ML_Compiler.flags (Path.explode "$TEMPLATE_RULES_TESTS/rs_pre.ML");
 val _ = writeln "BODY";
 val st0 = begin "S0" [probe] |> x "declare [[quick_and_dirty = true]]"
@@ -66,8 +66,8 @@ val _ = List.app S
   ("N6b", rQ, "Q ?n ==> hom (G ?n) K (f ?n)", Made "WQ ?c (G ?c) K (f ?c)"),
   ("N8", rF, "(!!x. x : G0 ==> ?g x : K) ==> hom (F0 ?g) K ?g", Left),
   ("N12", rMf, "?y : G0 ==> h ?y : K", Made "maps G0 K h"),
-  ("N13", r1, fam, Left),
-  ("N7", r1, "(!!x. x : ?A ==> x : G0) ==> hom ?A K f0", Left),
+  ("N13", r1, fam, Made "?i : I ==> ?x : G ?i ==> f ?i ?x : K"),
+  ("N7", r1, "(!!x. x : ?A ==> x : G0) ==> hom ?A K f0", Open "(!!x. x : ?A ==> x : G0) ==> ?x : ?A ==> f0 ?x : K"),
   ("E1", rP, "P0 ==> hom G0 K f0", Made "WQ 0 G0 K f0"),
   ("E2", rNp, "Q (?c (?d ?i)) ==> hom (G ?i) K (f ?i)", Open "WQ (?c::int) (G ((?i1::'a::zero=>int) 0)) K (f (?i1 0))"),
   ("E3", rNp, "Q (a + ?i) ==> hom (G ?i) K (f ?i)", Made "WQ (a + (?i2::'b=>int) ((?d::'a::zero=>'b) 0)) (G (?i2 (?d 0))) K (f (?i2 (?d 0)))"),
@@ -86,8 +86,8 @@ val _ = List.app P
   ("second premise", (ax "P0 ==> (!!i. i : ?I ==> hom (?G i) ?K (?f i)) ==> Q ?c ==> hom (DS ?I ?G) ?K (ds ?I ?f)", 2), fam, Made ("P0 ==> Q ?c ==> " ^ hG)),
   ("last premise", (ax "P0 ==> (!!x y. x : ?S ==> y : ?S ==> ?op x y : ?S) ==> magma ?S ?op", 2), "?x : S0 ==> ?y : S0 ==> opn ?x ?y : S0", Made "P0 ==> magma S0 opn"),
   (*an argument one of whose premises is its own conclusion*)
-  ("own conclusion", (r1, 1), "hom G0 K f0 ==> hom G0 K f0", Left),
-  (*a trigger premise without assumptions has nothing that closes a premise*)
+  ("own conclusion", (r1, 1), "hom G0 K f0 ==> hom G0 K f0", Made "hom G0 K f0 ==> ?x : G0 ==> f0 ?x : K"),
+  (*a trigger premise with a parameter and no assumption has nothing that closes a premise*)
   ("no assumption", (rA, 1), "P0 ==> hom G0 K f0", Left),
   (*no unifier: nothing is made*)
   ("no unifier", (rM, 1), "hom G0 K f0", None)];
@@ -101,18 +101,21 @@ val stW = begin "SW" [st0] |> x ("axiomatization where fam: `i : I ==> hom (G i)
   |> x "lemma rmag [template]: `(!!x y. x : S ==> y : S ==> opr x y : S) ==> magma S opr` sorry"
   |> x "lemma rimg [template]: `hom MM KK gg ==> img MM KK gg` sorry" |> clean "the rules" |> finish;
 fun T () = begin "T" [stW] |> silent |> x "lemma True proof -";
-(*a part that makes an instance at one rule and is not closed at another is no error*)
-fun both name cmd reads_ = (fn form =>
-  T () |> x ("note " ^ cmd ^ " [" ^ form ^ "]") |> gives (name ^ " " ^ form) (length reads_) [] |> expect (name ^ " " ^ form) reads_ |> clean (name ^ " " ^ form));
-val _ = List.app (fn (name, cmd, rs) => (label ("\nW " ^ name) (); both name cmd rs "apply_templates"; both name cmd rs "apply_templates?"; ()))
- [("the family", "fam", [("fam.rds", hG)]),
-  ("the closure", "clo", [("clo.rmag", "magma S0 opn")]),
+(*one rule closes the premise, another keeps it: by hand both instances, automatically the first alone*)
+fun form_gives name cmd form reads_ =
+  T () |> x ("note " ^ cmd ^ " [" ^ form ^ "]") |> gives (name ^ " " ^ form) (length (filter (fn (_, s) => s <> undef) reads_)) []
+  |> expect (name ^ " " ^ form) reads_ |> clean (name ^ " " ^ form);
+val _ = List.app (fn (name, cmd, closed, kept) =>
+   (label ("\nW " ^ name) (); form_gives name cmd "apply_templates" (closed @ kept);
+    form_gives name cmd "apply_templates?" (closed @ map (apsnd (K undef)) kept); ()))
+ [("the family", "fam", [("fam.rds", hG)], [("fam.rimg", "?i1 : I ==> img (G ?i1) K (f ?i1)")]),
+  ("the closure", "clo", [("clo.rmag", "magma S0 opn")], []),
   (*a quantified fact is taken apart first*)
-  ("the family with ALL", "allf", [("allf.rds", hG)]),
-  ("the closure with ALL", "allc", [("allc.rmag", "magma S0 opn")])];
-(*with a premise more no instance is made, and in the automatic form nothing is said*)
+  ("the family with ALL", "allf", [("allf.rds", hG)], [("allf.rimg", "?x1 : I ==> img (G ?x1) K (f ?x1)")]),
+  ("the closure with ALL", "allc", [("allc.rmag", "magma S0 opn")], [])];
+(*with a premise more the automatic form makes no instance and says nothing*)
 val _ = T () |> label "\nW a premise more" |> x "note fam2 [apply_templates?]" |> gives "W a premise more, automatic" 0 [] |> clean "W a premise more";
 (*the command on a theory; the completion at a rule declared later makes what the rule would have made*)
-val _ = begin "T" [stW] |> silent |> label "\nW the command" |> cmd "fam" |> gives "W the command" 1 [] |> expect "W the command" [("fam.rds", hG)]
+val _ = begin "T" [stW] |> silent |> label "\nW the command" |> cmd "fam" |> gives "W the command" 2 [] |> expect "W the command" [("fam.rds", hG), ("fam.rimg", "?i : I ==> img (G ?i) K (f ?i)")]
   |> x "lemma rds2 [template]: `(!!i. i : II ==> hom (GG i) KK (ff i)) ==> hom (DS II GG) KK f0` sorry" |> gives "W a rule later" 1 [] |> expect "W a rule later" [("fam.rds2", "hom (DS I G) K f0")] |> clean "W the command";
 val _ = summary ();

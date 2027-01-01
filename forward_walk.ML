@@ -67,8 +67,13 @@ sig
   val curve_bound: walk -> int
   val left: walk -> unit
   val at_end: walk -> (Context.generic -> Context.generic) -> unit
+  (*the walk runs in a context that is not visible.  cond_warning: a warning of the step, given
+    where the walk speaks.  is_visible: whether the context of the hand-over that began the walk
+    is visible (Context_Position.is_visible_generic), also in a walk that says nothing (is_again,
+    at_theory_level)*)
   val cond_warning: walk -> (unit -> string) -> unit
-  (*whether the step gives the errors and warnings of the form by hand*)
+  val is_visible: walk -> bool
+  (*whether the step gives the warnings of the form by hand*)
   val speaks_by_hand: walk -> bool
   (*the bound on one instance, a constant; an instance of the rule that was not made, as it is above
     the bound: said when the walk has ended, with the name of the rule, NONE: its proposition*)
@@ -125,7 +130,8 @@ sig
   (*walks. late: a completion; cause: of a completion, what it is for, in the warning where it is
     saturated and cut, up to "because it exceeds the limit"*)
   type options = {late: bool, cause: string option}
-  val running: Context.generic -> bool
+  (*from begin_queue on until the walk ends*)
+  val running: bool Config.T
   (*what is handed over from here on is queued, as in a running walk; for a run whose context is
     dropped*)
   val begin_queue: Context.generic -> Context.generic
@@ -211,11 +217,12 @@ type root =
 (*what a step sees.  root: the fact handed over, or what step_root gives in its place, then outer is
   the count of that fact; kind: of the node; counted: what is counted at the node, for the widths
   (walk_levels); used: the rules with "!" on the way from the fact handed over; zero_steps: how many
-  hand-ons at distance 0 lie behind the node in its level; entry: see at_entry*)
+  hand-ons at distance 0 lie behind the node in its level; entry: see at_entry; visible: the walk
+  speaks; context_visible: see is_visible*)
 datatype walk = Walk of
  {root: root, outer: int Unsynchronized.ref option, counted: int Unsynchronized.ref, kind: string,
   level: int, zero_steps: int, entry: bool, form: form, used: rule_key list,
-  origin: origin option, run: Loop.run, visible: bool, by_hand: bool,
+  origin: origin option, run: Loop.run, visible: bool, by_hand: bool, context_visible: bool,
   ends: ((int * int) * (Context.generic -> Context.generic)) list Unsynchronized.ref};
 
 type step = walk -> Context.generic -> Context.generic;
@@ -255,6 +262,7 @@ fun at_end (Walk {level, zero_steps, ends, ...}) f =
   Unsynchronized.change ends (cons ((level, zero_steps), f));
 
 fun cond_warning (Walk {visible, ...}) msg = if visible then warning (msg ()) else ();
+fun is_visible (Walk {context_visible, ...}) = context_visible;
 
 fun speaks_by_hand (Walk {by_hand, form, ...}) = by_hand andalso form = By_Hand;
 
@@ -418,7 +426,8 @@ structure Origin = Generic_Data
   fun merge _ = NONE;
 );
 
-val running = is_some o Running.get;
+val running =
+  Config.declare_bool ("template_rules_running", \<^here>) (is_some o Running.get);
 val begin_queue = Running.put (SOME {queue = [], later = []});
 
 fun map_queue f =
@@ -428,7 +437,7 @@ fun queue_of context =
   (case Running.get context of SOME {queue, ...} => queue | NONE => []);
 
 fun when_ended f context =
-  if running context then
+  if Config.get_generic context running then
     (Running.map o Option.map) (fn {queue, later} => {queue = queue, later = f :: later}) context
   else f context;
 
@@ -760,7 +769,7 @@ fun step_root context ({id = (kind, key), node, up, root, ...}: item) =
 
 (* the levels *)
 
-fun walk_levels {visible, by_hand} (items: item list) context0 =
+fun walk_levels context_visible {visible, by_hand} (items: item list) context0 =
   let
     (*the nodes that the walk has gone to, latest first, so each before the one that handed it on*)
     val gone = Unsynchronized.ref ([]: item list);
@@ -785,7 +794,7 @@ fun walk_levels {visible, by_hand} (items: item list) context0 =
         Walk {root = root, outer = outer, counted = counted, kind = kind, level = lev,
           zero_steps = zero_steps, entry = is_entry item, form = form, used = used,
           origin = origin_of context item, run = run, visible = visible, by_hand = by_hand,
-          ends = ends}
+          context_visible = context_visible, ends = ends}
       end;
     fun walk_at lev (item: item) = make_walk (#root item, NONE) lev item;
 
@@ -964,9 +973,9 @@ fun run_walk ({late, cause}: options) handed context0 =
       else speech late context0;
 
     (*the whole walk runs in a context that is not visible, the steps of every package included;
-      what a step has to say it says by cond_warning*)
+      what a step has to say it says by cond_warning; is_visible tells it what the context was*)
     val ((added, ends, dropped), context1) =
-      walk_levels speech items
+      walk_levels (Context_Position.is_visible_generic context0) speech items
         (context0 |> Context_Position.set_visible_generic false |> Origin.put NONE);
 
     (*of a fact that is dropped, and was not opened before, nothing is recorded, nor the N of its
@@ -1056,7 +1065,7 @@ fun run_walk ({late, cause}: options) handed context0 =
 (* handing over *)
 
 fun begin_walk options f context =
-  if running context then f context
+  if Config.get_generic context running then f context
   else
     let val context' = context |> begin_queue |> f
     in run_walk options (rev (queue_of context')) (map_queue (K []) context') end;

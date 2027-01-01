@@ -17,9 +17,9 @@ val _ = T' () |> label "\nC  a term: a proof that fixes that name" |> term
 val _ = T' () |> label "\nD  a term read where the context fixes the name: the context's"
   |> x "locale N = fixes y :: nat" |> x "declare (in N) ps [template [shows_arg `g x y`]]" |> x "interpretation n: N 5 ." |> forget
   |> cmd "pd" |> args_are "D1" "g d 5 at S d ?y";
-val _ = T' () |> label "\nE  a name that the rule does not have stays free, and in the pattern of an inner template it fits nothing"
+val _ = T' () |> label "\nE  a name that the rule does not have stays free: the pattern of an inner template fits nothing with it"
   |> x "declare ps [template [shows_arg `g x q`]]" |> forget |> cmd "pd" |> args_are "E1" "g d q at S d ?y"
-  |> x "declare ts [template [template on `S x w` [simp]]]" |> cmd "pd" |> cmd "sd7" |> expect "E2" [("pd.ts", "S d ?v ==> Q ?v"), ("sd7.ts", undef)];
+  |> no "E2" "fits no premise of the template rule   \"S x ?v ==> Q ?v\"" "declare ts [template [template on `S x w` [simp]]]";
 
 fun inner pattern a = T' () |> x ("declare ts [template [template on `" ^ pattern ^ "` [shows_arg `g x v`]]]")
   |> x ("locale M1 = fixes " ^ a ^ " :: nat assumes hv: `P " ^ a ^ "`") |> x "context M1 begin" |> cmd "hv" |> x "end"

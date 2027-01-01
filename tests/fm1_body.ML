@@ -1,5 +1,5 @@
-(* fm1: a family of facts under a premise, the examples of the README: declared a chain rule it gives the laws of the member for each
-   index that is a fact; the law cited with the family serves a goal without such a fact. *)
+(* fm1: a family of facts under a premise: declared a chain rule, as in the README, it gives the laws of the member for each index that
+   is a fact; the automatic form passes it over. *)
 val _ = ML_Context.eval_file ML_Compiler.flags (Path.explode "$TEMPLATE_RULES_TESTS/pre.ML");
 val _ = writeln "BODY";
 val st0 = begin "S0" [probe]
@@ -14,9 +14,7 @@ val _ = T () |> label "\nA  the family as a chain rule"
 val _ = T () |> label "\nB  the family before the index, and after it"
   |> x "lemma assumes i [apply_templates]: `i < n` and F [template_chain!]: `!!i. i < n ==> additive (F i)` shows True proof -"
   |> expect "B" [("i.F", undef), ("i.map_add", undef)] |> clean "B";
-val _ = T () |> label "\nC  no fact for the index: the law cited with the family"
-  |> x "lemma assumes F: `!!i. i < n ==> additive (F i)` shows `ALL i<n. F i (a + b) = F i b + F i a` by (simp add: map_add [OF F])" |> clean "C";
-val _ = T () |> label "\nD  the automatic form passes the family over, without a word"
+val _ = T () |> label "\nC  the automatic form passes the family over, without a word"
   |> x "lemma assumes F [apply_templates?]: `!!i. i < n ==> additive (F i)` shows True proof -"
-  |> expect "D" [("F.map_add", undef)] |> clean "D";
+  |> expect "C" [("F.map_add", undef)] |> clean "C";
 val _ = summary ();

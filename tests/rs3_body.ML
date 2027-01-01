@@ -168,9 +168,10 @@ val _ = T ["b1", "small"] |> label "\nY1 another rule" |> silent |> proof |> x "
 (*the rule is met at that argument: a later hand-over does not count again*)
 val _ = T ["b1"] |> label "\nY2 handed over again" |> silent |> proof |> x "note h [apply_templates]" |> gives "Y2 the first time" 0 [txt] |> x "note h [apply_templates]" |> gives "Y2 by hand again" 0 []
   |> x "note h [apply_templates?]" |> gives "Y2 automatic" 0 [] |> x "note small [template]" |> x "note h [apply_templates?]" |> gives "Y2 a rule more" 1 [] |> clean "Y2";
-(*no error by hand; "No template rule applies" is not said where the bound refused the only instantiation; a fact that no rule fits has that warning alone*)
-val _ = T ["b1"] |> label "\nY3 the error by hand" |> silent |> proof |> errs "Y3 the error for another part" "Conditional template instantiation is not allowed. Your template argument\n  `?x = d0 ==> B0 ?x`\ncontains a premise that cannot be discharged." "note hc [apply_templates]"
-  |> says "Y3 nothing else is said" [] |> x "note hc [apply_templates?]" |> gives "Y3 automatic" 0 ["Failed to apply template rule `b1` " ^ last (fact stX0 "hc") 1];
+(*"No template rule applies" is not said where the bound refused the only instantiation, by hand either; nothing is said of another part, which has a premise and
+  no rule; a fact that no rule fits has that warning alone*)
+val _ = T ["b1"] |> label "\nY3 another part that no rule fits" |> silent |> proof |> x "note hc [apply_templates]" |> gives "Y3 by hand" 0 ["Failed to apply template rule `b1` " ^ last (fact stX0 "hc") 1] |> clean "Y3 by hand";
+val _ = T ["b1"] |> silent |> proof |> x "note hc [apply_templates?]" |> gives "Y3 automatic" 0 ["Failed to apply template rule `b1` " ^ last (fact stX0 "hc") 1];
 (*said only where the context of the hand-over is really visible*)
 val _ = T ["b1"] |> label "\nY4 a context that is not visible" |> silent |> x "bundle bn = h [apply_templates?]" |> says "Y4 the bundle" [] |> proof |> x "include bn" |> gives "Y4 included" 0 [] |> clean "Y4";
 (*a completion, on the theory; the beginning of a theory says nothing*)

@@ -29,6 +29,9 @@ sig
   val node_source: Forward_Walk.node -> Template_Record.source option
 
   val binding_order: Template_Names.group list -> Template_Names.group list
+  (*whether the note that binds the instances of a walk runs: a note of the user's may have an
+    instance too*)
+  val binds_instances: Proof.context -> bool
 
   (*name: K; base: the proposition of the fact under which the names are given, else the fact's
     own*)
@@ -56,11 +59,12 @@ fun drop_case i context th =
     in #1 (Thm.apply_attribute (Rule_Cases.cases_hyp_names names hyp_names) th context) end
   else th;
 
-(*the instance with the tags of the rule, less the trigger premise: it was consumed, or a case*)
-fun save_cases ({thm, trigger, ...}: Template_Store.rule) context inst =
+(*the instance with the tags of the rule, less the trigger premise: it was consumed, or a case;
+  kept: how many premises of the argument stand in its place, consumed where it was*)
+fun save_cases ({thm, trigger, ...}: Template_Store.rule) context kept inst =
   let val i = trigger - Rule_Cases.get_consumes thm in
     Rule_Cases.save thm inst
-    |> (if i > 0 then drop_case i context else Rule_Cases.add_consumes ~1)
+    |> (if i > 0 then drop_case i context else Rule_Cases.add_consumes (kept - 1))
   end;
 
 
@@ -181,9 +185,10 @@ fun binding_order groups =
     |> (map o apsnd) (sort (int_ord o apply2 (#place o #source)))
   end;
 
-(*in a proof and on a theory by notes without attributes; the command notes its instances itself.
-  In a proof the note is outside statement mode, so that no function on indexed facts runs at an
-  instance*)
+structure Binds_Instances = Proof_Data(type T = bool fun init _ = false);
+val binds_instances = Binds_Instances.get;
+
+(*in a proof and on a theory by notes without attributes; the command notes its instances itself*)
 fun bind_instances context0 =
   let
     val context = settle_names context0;
@@ -206,11 +211,11 @@ fun bind_instances context0 =
             |> Global_Theory.note_thmss "" facts |> #2
             |> Sign.restore_naming thy)
           (fn ctxt => ctxt
+            |> Binds_Instances.put true
             |> Proof_Context.map_naming (K Name_Space.local_naming)
-            |> Proof_Context.set_stmt false
             |> Proof_Context.note_thmss "" facts |> #2
-            |> Proof_Context.restore_stmt ctxt
-            |> Proof_Context.restore_naming ctxt)
+            |> Proof_Context.restore_naming ctxt
+            |> Binds_Instances.put false)
   end;
 
 
@@ -352,21 +357,6 @@ fun several_unifiers_message context part rule =
     "\nbecause the argument and the trigger premise of the rule have multiple unifiers"
   end;
 
-fun premises_error context parts =
-  let
-    val (arguments, contain) =
-      if length parts = 1 then ("argument", "contains") else ("arguments", "contain");
-    val premises =
-      (case parts of
-        [part] => if Thm.nprems_of part = 1 then "a premise" else "premises"
-      | _ => "premises");
-  in
-    error (cat_lines
-      (["Conditional template instantiation is not allowed. Your template " ^ arguments] @
-        map (fn part => "  " ^ print_argument context part) parts @
-        [contain ^ " " ^ premises ^ " that cannot be discharged."]))
-  end;
-
 (*of the fact handed over, by the rules of now and whatever the record says: every rule that the
   index gives at a part, met or due, is tried there for the messages only.  Several unifiers and an
   instance that is too large count as applied; and a rule that is applied to what the way of fitting
@@ -385,15 +375,13 @@ fun speak_by_hand walk context th parts =
       candidates context (fitted_parts context [part])
       |> maps (fn (rule, fitted) => map (try_rule rule) fitted)
       |> exists I;
-    val (applied, not_applied) = apply2 (map (#2 o #1)) (List.partition try_part parts);
   in
-    (case (filter_out Thm.no_prems not_applied, applied) of
-      ([], []) =>
-        Forward_Walk.cond_warning walk (fn () =>
-          "No template rule applies to " ^ (if length parts = 1 then "" else "any part of ") ^
-          "the template argument\n  " ^ print_argument context th)
-    | ([], _) => ()
-    | (refused, _) => premises_error context refused)
+    (*all parts are tried, for the warning at several unifiers*)
+    if exists I (map try_part parts) then ()
+    else
+      Forward_Walk.cond_warning walk (fn () =>
+        "No template rule applies to " ^ (if length parts = 1 then "" else "any part of ") ^
+        "the template argument\n  " ^ print_argument context th)
   end;
 
 fun dest_limit_message context th stop =
@@ -577,28 +565,35 @@ and apply_rule walk count (argument, source) (rule: Template_Store.rule, parts) 
               | NONE => (Settled, context)))
       end;
 
+    (*automatically neither an instance that keeps premises of the argument nor one that leaves a
+      variable open: the form by hand makes them afterwards*)
+    val automatic = Forward_Walk.form walk = Forward_Walk.Automatic;
+
     fun apply_part (chain, part) context =
-      (case Template_Resolution.resolve context part rule of
-        Template_Resolution.Too_Large =>
-         (Forward_Walk.too_large walk (key, fn ctxt => Template_Names.rule_name ctxt rule);
-          (Settled, context))
-      | Template_Resolution.Unifier (SOME {thm, values, leaves_open}) =>
-          if leaves_open andalso Forward_Walk.form walk = Forward_Walk.Automatic
-          then (Skipped, context)
-          else
-            let val (inst, list') = instantiate_list context rule (thm, values) in
-              (case
-                Exn.result (post_process context) (save_cases rule context inst, list')
-               of
-                Exn.Res res => finish chain inst res context
-              | Exn.Exn exn =>
-                 (Forward_Walk.cond_warning walk (fn () =>
-                    "Error in post-processing the template instance " ^
-                    cartouche (print_prop context inst) ^ ":\n" ^ Runtime.exn_message exn);
-                  (Failed, context)))
-            end
-      | Template_Resolution.No_Unifier => (Failed, context)
-      | _ => (Settled, context));  (*several unifiers, or a premise left*)
+      let val kept = Template_Resolution.kept rule part in
+        if automatic andalso kept > 0 then (Skipped, context)
+        else
+          (case Template_Resolution.resolve context part rule of
+            Template_Resolution.Too_Large =>
+             (Forward_Walk.too_large walk (key, fn ctxt => Template_Names.rule_name ctxt rule);
+              (Settled, context))
+          | Template_Resolution.Unifier (SOME {thm, values, leaves_open}) =>
+              if automatic andalso leaves_open then (Skipped, context)
+              else
+                let val (inst, list') = instantiate_list context rule (thm, values) in
+                  (case
+                    Exn.result (post_process context) (save_cases rule context kept inst, list')
+                   of
+                    Exn.Res res => finish chain inst res context
+                  | Exn.Exn exn =>
+                     (Forward_Walk.cond_warning walk (fn () =>
+                        "Error in post-processing the template instance " ^
+                        cartouche (print_prop context inst) ^ ":\n" ^ Runtime.exn_message exn);
+                      (Failed, context)))
+                end
+          | Template_Resolution.No_Unifier => (Failed, context)
+          | _ => (Settled, context))  (*several unifiers, or a premise left*)
+      end;
   in fold_map apply_part parts end
 
 

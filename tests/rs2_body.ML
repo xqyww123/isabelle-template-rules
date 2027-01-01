@@ -76,5 +76,7 @@ val _ = both "a plain fact" "pl" [("r1", "?x : G0 ==> f0 ?x : K"), ("rH", undef)
   [("r1", "?x : G0 ==> f0 ?x : K"), ("rH", "hom (DS ?II (%i. G0)) K (ds ?II (%i. f0))")];
 val _ = both "a variable under an abstraction" "fv" [("r1", undef), ("rH", undef)]
   [("r1", "?x : G0 ==> ?k1 (gg ?x) : K"), ("rH", "hom (DS ?II (%i. G0)) K (ds ?II (%i x. ?k1 i (gg x)))")];
-val _ = both "a family open in its structure" "gen" [("rH", undef)] [("rH", "hom (DS I ?GG) K (ds I f)")];
+(*by hand also the rules that keep its premise*)
+val _ = both "a family open in its structure" "gen" [("rH", undef), ("r1", undef), ("rS", undef)]
+  [("rH", "hom (DS I ?GG) K (ds I f)"), ("r1", "[| ?i1 : I; ?x : ?M |] ==> f ?i1 ?x : K"), ("rS", "?i1 : I ==> W ?R K (f ?i1)")];
 val _ = summary ();

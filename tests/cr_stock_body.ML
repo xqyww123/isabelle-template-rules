@@ -1,5 +1,6 @@
 (* cr_stock: an Isabelle without the dynamic dispatcher has no record of concept: what the bodies put into its data is not found.
-   A fact fits as it stands and through the dest rules, an instance is not post-processed, there is no block of a concept. *)
+   A fact fits as it stands and through the dest rules, an instance is not post-processed, there is no block of a concept, and without a
+  pattern the first premise is the trigger premise. *)
 val _ = ML_Context.eval_file ML_Compiler.flags (Path.explode "$TEMPLATE_RULES_TESTS/rs_pre.ML");
 val _ = writeln "BODY";
 fun proof st = x "lemma True proof -" st;
@@ -19,5 +20,9 @@ fun T () = begin "T" [probe] |> x "consts mon :: `nat => bool` grp :: `nat => bo
 val _ = T () |> cmd "gG" |> gives "no way of fitting" 0 ["No template rule applies to the template argument\n  `grp g`"]
   |> cmd "hG" |> gives "no post-processing" 1 [] |> expect "no post-processing" [("hG.wh", "mon g ==> WH g")]
   |> proof |> x "note a = gG" |> x "note hG [apply_templates]" |> gives "in a proof" 0 [] |> check "none of its functions is called" (fn _ => ! asked = 0) |> clean "without the record";
+fun concept_mon st = state_of (Concept.add_predicate (Sign.full_bname (Toplevel.theory_of st) "mon") (Toplevel.theory_of st));
+val _ = T () |> concept_mon |> axioms ["wh': `hom x ==> mon x ==> WH x`"] |> x "declare wh' [template del] wm [template del] wh [template del] wh' [template]"
+  |> equal "no pattern: the first premise" on_thy "[| hom ?x; mon ?x |] ==> WH ?x"
+  |> x "declare [[quick_and_dirty]] context fixes k assumes k: `hom k` begin" |> no "no pattern: a premise of the context" "needs a pattern: its context has the premise   \"hom k\"" "lemma v [template]: `mon x ==> WH x` sorry";
 val _ = verdict "no block of a concept" (is_none (Template_Record.block_of (Proof_Context.init_global probe)));
 val _ = summary ();

@@ -148,11 +148,13 @@ val _ = T "T1" [lib] |> label "\nP'  the rule, then pe on the theory, then in th
 val _ = T "T1" [lib] |> label "\nP2  pe handed over in the block C and in the block Dk, then the rule" |> blk |> cmd "pe" |> end_ |> exec "concept_block Dk begin" |> cmd "pe" |> end_ |> r2 |> clean "P2" |> made "P2" 2 |> opened "P2" 2
   |> expect_names "P2 full names" "pe.Lib" ["T1.C.pe.Lib.law2", "T1.Dk.pe.Lib.law2"];
 
-(** S: by its plain name the fact is its stored form, with the block's premise: refused with the error of the form by hand, in the block as on the
-    theory **)
-val refused = "Conditional template instantiation is not allowed. Your template argument   \"mon ?S ==> hom ?S ?S id\" contains a premise that cannot be discharged.";
-val _ = T "T1" [lib] |> label "\nS   the stored form handed over on the theory" |> rules |> blk |> idh |> end_ |> fails_with "S on the theory: refused" refused "template_instantiation C.idh" |> made "S on the theory" 0
-  |> blk |> fails_with "S in the block: refused" refused "template_instantiation idh" |> made "S in the block" 0 |> clean "S";
+(** S: by its plain name the fact is its stored form, with the block's premise: the instances of that form keep it, in the block as on the theory; twice
+    where the rule has it too **)
+val stored = [("C.idh.law1", "[| mon ?K; mon ?K |] ==> C1 ?K ?K id"), ("C.idh.law2", "mon ?A ==> C2 ?A ?A id"),
+  ("C.idh.ch", "[| mon ?K; mon ?K |] ==> M ?K ?K id"), ("C.idh.mlaw", "[| mon ?A; mon ?A |] ==> CM ?A ?A id")];
+val st = T "T1" [lib] |> label "\nS   the stored form handed over on the theory" |> rules |> blk |> idh |> end_;
+val _ = st |> cmd "C.idh" |> made "S on the theory" 4 |> expect "S on the theory" stored |> clean "S on the theory";
+val _ = st |> blk |> cmd "idh" |> made "S in the block" 4 |> end_ |> expect "S in the block" stored |> clean "S in the block";
 
 (** U: an unnamed context inside the block.  With an assumption, what is handed over in it is kept until it ends, the block's own fact idh too, since
     the export puts the assumption on it.  Where it only fixes a variable, idh is unchanged at the block's own level and is kept under the block **)

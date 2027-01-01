@@ -1,8 +1,8 @@
 (*  Title:      template_resolution.ML
 
 One template rule at one argument: the probe of the size of the instance, RS, the premises of the
-argument closed by the assumptions of the trigger premise, the values that the variables of the
-trigger premise have then.
+argument closed by the assumptions of the trigger premise or kept, the values that the variables
+of the trigger premise have then.
 *)
 
 signature TEMPLATE_RESOLUTION =
@@ -13,9 +13,13 @@ sig
     give, each beta-step of its normalization counted as one more*)
   val probe: Context.generic -> thm -> int * thm -> int answer
   val has_unifier: Context.generic -> thm -> Template_Store.rule -> bool
-  (*the instance, NONE where a premise of the argument is left; values: what the variables of the
-    trigger premise stand for, as in values_thm; leaves_open: one of them stands for a variable,
-    or for a term with a variable at its head*)
+  (*how many premises of the argument an instance keeps where the trigger premise stood, as with OF:
+    all of them, or none.  None at a trigger premise with parameters or assumptions, which close
+    them, nor in the place of a case with a name*)
+  val kept: Template_Store.rule -> thm -> int
+  (*the instance, NONE where a premise of the argument is left that it does not keep; values: what
+    the variables of the trigger premise stand for, as in values_thm; leaves_open: one of them
+    stands for a variable, or for a term with a variable at its head*)
   val resolve: Context.generic -> thm -> Template_Store.rule ->
     {thm: thm, values: cterm, leaves_open: bool} option answer
 end;
@@ -85,6 +89,16 @@ fun has_unifier context arg ({thm, trigger, ...}: Template_Store.rule) =
 
 (* the premises of the argument *)
 
+(*whether the trigger premise is a case with a name; the cases behind the named ones have none*)
+fun is_named_case ({thm, trigger, ...}: Template_Store.rule) =
+  Properties.defined (Thm.get_tags thm) "case_names" andalso
+    let val i = trigger - Rule_Cases.get_consumes thm
+    in 0 < i andalso i <= length (#1 (Rule_Cases.get thm)) end;
+
+(*loop_rule: NONE where the trigger premise has parameters or assumptions*)
+fun kept (rule as {loop_rule, ...}: Template_Store.rule) arg =
+  if is_some loop_rule andalso not (is_named_case rule) then Thm.nprems_of arg else 0;
+
 (*premise p by its assumption a alone: the others are deleted, as filter_prems_tac deletes
   assumptions; not where the two have several unifiers*)
 fun assume_only ctxt a p st =
@@ -122,7 +136,7 @@ fun discharge_values th =
   end;
 
 (*the probe does not count the premise of the values, which is no part of the instance*)
-fun resolve context arg ({thm, trigger, values_thm, ...}: Template_Store.rule) =
+fun resolve context arg (rule as {thm, trigger, values_thm, ...}: Template_Store.rule) =
   let
     (*as RSN, which has the unifier read its options and its visibility from the theory; here it
       reads them from the context of the walk, as in the probe*)
@@ -132,7 +146,7 @@ fun resolve context arg ({thm, trigger, values_thm, ...}: Template_Store.rule) =
         ([th], _) => SOME (Thm.solve_constraints th)
       | _ => NONE);
     fun close inst =
-      if Thm.no_prems arg then SOME inst
+      if kept rule arg = Thm.nprems_of arg then SOME inst
       else
         let val m = length (Logic.strip_assums_hyp (nth (Thm.prems_of thm) (trigger - 1)))
         in close_premises (Context.proof_of context) (trigger + 1, Thm.nprems_of arg, m) inst end;

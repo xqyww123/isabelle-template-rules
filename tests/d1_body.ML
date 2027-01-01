@@ -70,7 +70,8 @@ val _ = st0 |> label "\nG2  an unnamed context that fixes the head"
 val az = "context fixes z :: nat assumes az: \"A z\" and bz: \"B z\" begin";
 (*the lemmas of G3 only stand for statements*)
 val g3 = st0 |> exec "declare [[quick_and_dirty = true]]" |> label "\nG3  an unnamed context with assumptions: the form kept in the block, the form stored" |> exec az;
-val _ = g3 |> exec "lemma n3 [template]: \"C z\" sorry" |> clean "G3 n3"
+val _ = g3 |> fails "G3 no pattern: the context has two assumptions" "lemma n3 [template]: \"C z\" sorry";
+val _ = g3 |> exec "lemma n3 [template on \"A z\"]: \"C z\" sorry" |> clean "G3 n3"
   |> equal "G3 n3: only the first assumption is put back" here "A z ==> C z"
   |> exec "end" |> equal "G3 n3 on the theory" on_theory "[| A ?z; B ?z |] ==> C ?z";
 val _ = g3 |> exec "lemma n3 [template on \"B z\"]: \"C z\" sorry" |> clean "G3 on B z"
@@ -83,7 +84,7 @@ val _ = g3 |> exec "lemma n4 [template on \"C _\"]: \"C x \<Longrightarrow> B x\
 val _ = g3 |> exec "context fixes w :: nat assumes cw: \"C w\" begin" |> exec "lemma n5 [template on \"C w\"]: \"B w\" sorry" |> clean "G3 nested"
   |> equal "G3 nested, the inner assumption" here "C w ==> B w" |> exec "end" |> exec "end" |> equal "G3 nested, on the theory" on_theory "3: [| A ?z; B ?z; C ?w |] ==> B ?w";
 (*the lemma's name hint and its Rule_Cases tags are kept where a premise is put back; it is put back as the last one, so the number of consumed premises stays*)
-val _ = g3 |> exec "lemma n6 [consumes 1, case_names c1, template]: \"C x \<Longrightarrow> (C x \<Longrightarrow> B x) \<Longrightarrow> B x\" sorry" |> clean "G3 n6"
+val _ = g3 |> exec "lemma n6 [consumes 1, case_names c1, template on \"A _\"]: \"C x \<Longrightarrow> (C x \<Longrightarrow> B x) \<Longrightarrow> B x\" sorry" |> clean "G3 n6"
   |> check "G3 n6: name and tags of the put-back form" (fn st =>
        let
          val [r] = Tpl.rules_of (Context.Proof (Toplevel.context_of st));

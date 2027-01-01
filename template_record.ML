@@ -438,7 +438,8 @@ fun read_block (context as Context.Theory _) = context
 (*before a walk that is not the command's writes the record of a proof context*)
 fun enter_walk context0 =
   let val context = read_record context0 in
-    if Context.cases (K true) (K false) context orelse Forward_Walk.running context orelse
+    if Context.cases (K true) (K false) context orelse
+      Config.get_generic context Forward_Walk.running orelse
       is_some (Lasting.get context) then context
     else
       let val context' = read_block context

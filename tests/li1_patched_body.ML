@@ -19,7 +19,7 @@ val _ = T () |> label "\n1  in a proof, a locale, a bundle, a statement" |> x "l
   |> cmd "fam" |> expect "1 the interpretation" [("fam.cl", "J g0"), ("fam.i.u", "J g0")]
   |> x "lemma assumes a [template [OF p0]]: `!!h c. (!!i. A i c ==> H h i) ==> P c0 ==> J h` shows True" |> x "proof -" |> x "note cl [template [OF p0]]" |> clean "1 elsewhere";
 (*an assumption of a block, kept as it is stated*)
-val _ = T () |> label "\n1  the assumption of a block" |> x "context fixes g assumes h: `A c0 c0 ==> (!!i. H g i)` begin" |> x "lemma u [template [OF p0]]: `P c0 ==> J g` sorry" |> x "end" |> clean "1 a block";
+val _ = T () |> label "\n1  the assumption of a block" |> x "context fixes g assumes h: `A c0 c0 ==> (!!i. H g i)` begin" |> x "lemma u [template on `H _ _` [OF p0]]: `P c0 ==> J g` sorry" |> x "end" |> clean "1 a block";
 
 val inner = "[template [template [OF u1]]]";
 val _ = T () |> label "\n2  a list inside a list: at the theory" |> x ("declare r3 " ^ inner) |> cmd "p0" |> cmd "q0" |> said "2" []

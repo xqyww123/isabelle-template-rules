@@ -11,13 +11,13 @@ val comp = begin "E" [probe]
   |> exec "declare comp [template [template [simp]]]";
 fun has st = Bool.toString (can (fn () => Goal.prove (Toplevel.context_of st) [] [] (Syntax.read_prop (Toplevel.context_of st) "hom A0 C0 (\<lambda>x. g0 (f0 x))")
   (fn {context, ...} => HEADGOAL (asm_full_simp_tac context))) ());
-(*an inner template without a pattern takes the block's first assumption for its trigger premise, so the instance of two facts is never made*)
+(*an inner template without a pattern, read on the theory, takes the instance's own premise in the block too*)
 fun blk texts (expected: bool * bool) = comp |> label ("\nblock  " ^ space_implode "; " texts)
   |> exec "context assumes hf: \"hom A0 B0 f0\" and hg: \"hom B0 C0 g0\" begin" |> fold exec texts
   |> equal ("blk " ^ space_implode "; " texts ^ ": the composite by simp in the block") has (Bool.toString (#1 expected))
   |> exec "template_instantiation hg hf" |> equal ("blk " ^ space_implode "; " texts ^ ", the command again") has (Bool.toString (#2 expected));
-val _ = blk ["template_instantiation hf hg"] (false, false);
-val _ = blk ["template_instantiation hg hf"] (false, false);
+val _ = blk ["template_instantiation hf hg"] (true, true);
+val _ = blk ["template_instantiation hg hf"] (false, true);
 (*here the inner template has a pattern that names the instance's own premise*)
 val comp2 = begin "E2" [probe]
   |> exec "consts hom :: \"nat \<Rightarrow> nat \<Rightarrow> (nat \<Rightarrow> nat) \<Rightarrow> bool\" A0 :: nat B0 :: nat C0 :: nat f0 :: \"nat \<Rightarrow> nat\" g0 :: \"nat \<Rightarrow> nat\""

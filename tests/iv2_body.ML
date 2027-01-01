@@ -53,7 +53,7 @@ val _ = T () |> label "\nC  the theory's copy cannot keep a term with a variable
   |> ok "C7 a rule that is general in the block" "lemmas s19 [template [shows_arg `R a`]] = rr" |> forget |> cmd "r1" |> args_are "C7 in the block" "R 0 at R 0 ?b"
   |> x "end" |> forget |> cmd "r0" |> args_are "C7 the theory's copy" "R True at R True ?b";
 val _ = T () |> label "\nC8 the pattern of an inner template; a block in a locale" |> x "context fixes w :: nat begin"
-  |> no "C8 the pattern with a variable of the block" (depends "term" "Q w") "lemmas s23 [template [template on `Q w` [simp]]] = qs"
+  |> no "C8 the pattern with a variable of the block" (depends "term" "Q w") "lemma s23 [template [template on `Q w` [simp]]]: `P x ==> Q w ==> S x w` by (rule qs)"
   |> ok "C9 the pattern with a variable of the rule" "lemmas s24 [template [template on `Q v` [simp]]] = qs" |> x "end"
   |> x "context L begin" |> x "context fixes w :: nat begin" |> ok "C10 a block in a locale: the locale keeps the rule" "lemmas s25 [template [shows_arg `g z w`]] = ps" |> x "end" |> x "end";
 (*as with a fact of the block: with notes in the header the rule lives in the block alone.  The note of the
